@@ -479,6 +479,12 @@ in
     xdg-desktop-portal-gtk
   ];
 
+  # The KDE polkit agent installs into libexec, and home.packages links only bin
+  # and share, so a session cannot start it by name. Expose the binary at a fixed
+  # path for the polkit spawn-at-startup hook in the niri config.
+  home.file.".local/bin/polkit-kde-authentication-agent-1".source =
+    "${pkgs.kdePackages.polkit-kde-agent-1}/libexec/polkit-kde-authentication-agent-1";
+
   home.sessionVariables = {
     QT_STYLE_OVERRIDE = "kvantum";
     QT_QUICK_CONTROLS_STYLE = "org.kde.desktop";

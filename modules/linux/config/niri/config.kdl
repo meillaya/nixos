@@ -203,7 +203,7 @@ binds {
 
 // ────────────── Startup / Misc ──────────────
 spawn-sh-at-startup "if [ -n \"$WAYLAND_DISPLAY\" ] && [ -S /tmp/.X11-unix/X0 ]; then export DISPLAY=:0; fi; export QT_STYLE_OVERRIDE=kvantum QT_QUICK_CONTROLS_STYLE=org.kde.desktop XDG_MENU_PREFIX=plasma- GTK_THEME=Sweet-Dark GTK_USE_PORTAL=1; dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_RUNTIME_DIR PATH QT_STYLE_OVERRIDE QT_QUICK_CONTROLS_STYLE XDG_MENU_PREFIX GTK_THEME GTK_USE_PORTAL"
-spawn-sh-at-startup "if command -v polkit-kde-authentication-agent-1 >/dev/null 2>&1; then polkit-kde-authentication-agent-1 & elif [ -x /usr/lib/polkit-kde-authentication-agent-1 ]; then /usr/lib/polkit-kde-authentication-agent-1 & fi"
+spawn-sh-at-startup "if [ -x $HOME/.local/bin/polkit-kde-authentication-agent-1 ]; then exec $HOME/.local/bin/polkit-kde-authentication-agent-1; elif [ -x /usr/lib/polkit-kde-authentication-agent-1 ]; then exec /usr/lib/polkit-kde-authentication-agent-1; fi"
 spawn-sh-at-startup "xwayland-satellite"
 
 prefer-no-csd
