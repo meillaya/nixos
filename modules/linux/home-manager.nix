@@ -2,8 +2,8 @@
 
 let
   garudaDr460nized = pkgs.fetchzip {
-    url = "https://gitlab.com/garuda-linux/themes-and-settings/settings/garuda-dr460nized/-/archive/1280f411dc307847332ecab2f578ed984d33498c/garuda-dr460nized-1280f411dc307847332ecab2f578ed984d33498c.tar.gz";
-    hash = "sha256-P3nLSVC7wjDbizXnKGKKKoYSZg877Jx4L/CXmykZsjc=";
+    url = "https://gitlab.com/garuda-linux/themes-and-settings/settings/garuda-dr460nized/-/archive/152e5fad0e6cefa37fef6ccf3cd18ecbf33153c8/garuda-dr460nized-152e5fad0e6cefa37fef6ccf3cd18ecbf33153c8.tar.gz";
+    hash = "sha256-hqXgcsDqJvQvroBF5Uq4AnWboriW3Y52KO3P8F42BXE=";
   };
 
   beautylineSrc = pkgs.fetchzip {
