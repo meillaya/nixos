@@ -328,5 +328,34 @@ in
         ExecStart = "${pkgs.systemd}/bin/hostnamectl set-hostname ${config.standalone.hostName}";
       };
     };
+
+    # Rootful Docker Engine for LayerFS × DSH. LayerFS's Linux sandboxes run
+    # their daemon as container root and require /dev/fuse to be owned by that
+    # uid; rootless engines expose the host's root-owned device as uid 65534
+    # inside the sandbox, so their daemon refuses to start. The dsh-layerfs
+    # deployment also installs each project's Store into /var/lib/docker/volumes,
+    # which this engine keeps root-only. This is deliberately the one rootful
+    # container daemon: it is needed by that plugin and never by the podman or
+    # rootless-docker tooling above.
+    systemd.services.docker = {
+      description = "Docker Application Container Engine";
+      documentation = [ "https://docs.docker.com" ];
+      wantedBy = [ "multi-user.target" ];
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      serviceConfig = {
+        Type = "notify";
+        ExecStart = "${pkgs.docker}/bin/dockerd";
+        ExecReload = "/bin/kill -s HUP $MAINPID";
+        Restart = "always";
+        RestartSec = "2s";
+        LimitNOFILE = 1048576;
+        LimitNPROC = "infinity";
+        LimitCORE = "infinity";
+        TasksMax = "infinity";
+        Delegate = "yes";
+        KillMode = "mixed";
+      };
+    };
   };
 }

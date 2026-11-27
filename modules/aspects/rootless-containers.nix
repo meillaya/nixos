@@ -77,5 +77,30 @@
         Install.WantedBy = [ "sockets.target" ];
       };
       home.sessionVariables.DOCKER_HOST = "unix://$XDG_RUNTIME_DIR/podman/podman.sock";
+
+      # The NixOS side gets rootless Docker from the system module; a
+      # standalone (non-NixOS) home needs the same daemon as a per-user
+      # service, which Home Manager can own. The packaged docker wrapper
+      # already bundles rootlesskit, slirp4netns and fuse-overlayfs, so only
+      # the network driver is set here. The daemon listens on
+      # $XDG_RUNTIME_DIR/docker.sock; DOCKER_HOST above keeps pointing at
+      # rootless podman so existing podman clients are unchanged.
+      systemd.user.services.docker-rootless = {
+        Unit = {
+          Description = "Docker daemon (rootless)";
+          After = [ "network.target" ];
+          Wants = [ "network.target" ];
+        };
+        Service = {
+          ExecStart = "${pkgs.docker}/bin/dockerd-rootless";
+          Environment = [
+            "DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns"
+            "DOCKERD_ROOTLESS_ROOTLESSKIT_PORT_DRIVER=slirp4netns"
+          ];
+          Restart = "on-failure";
+          RestartSec = "2s";
+        };
+        Install.WantedBy = [ "default.target" ];
+      };
     };
 }
