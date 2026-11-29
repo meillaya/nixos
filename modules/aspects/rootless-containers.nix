@@ -10,9 +10,11 @@
 #          * podman ships with its rootless user socket, and the stock system
 #            (root) socket is pinned off.
 #   HM     * the separate rootless-containers-standalone aspect gives a
-#            standalone (non-NixOS) home the rootless podman user socket plus a
-#            docker-compatible DOCKER_HOST, so docker clients never need a root
-#            daemon on a foreign distro.
+#            standalone (non-NixOS) home the rootless podman user socket, the
+#            rootless Docker daemon, and a DOCKER_HOST aimed at the Docker
+#            socket. Docker clients then get Docker Engine behavior, including
+#            BuildKit builds and `docker exec`, while the podman CLI keeps its
+#            own socket. No root daemon is involved on a foreign distro.
 #   darwin * deliberately untouched: Docker Desktop/colima and `podman machine`
 #            already run the engine inside a VM, never as a host root process.
 { den, ... }:
@@ -76,15 +78,20 @@
         };
         Install.WantedBy = [ "sockets.target" ];
       };
-      home.sessionVariables.DOCKER_HOST = "unix://$XDG_RUNTIME_DIR/podman/podman.sock";
+      # Docker clients talk to the rootless Docker daemon. Podman's crun
+      # runtime cannot write /proc/self/oom_score_adj for an exec session on
+      # this host: the user session inherits a raised score, an unprivileged
+      # process cannot lower that score, and every `docker exec` through podman
+      # fails with "OCI permission denied". The podman CLI ignores DOCKER_HOST
+      # and keeps its own socket.
+      home.sessionVariables.DOCKER_HOST = "unix://$XDG_RUNTIME_DIR/docker.sock";
 
       # The NixOS side gets rootless Docker from the system module; a
       # standalone (non-NixOS) home needs the same daemon as a per-user
       # service, which Home Manager can own. The packaged docker wrapper
       # already bundles rootlesskit, slirp4netns and fuse-overlayfs, so only
       # the network driver is set here. The daemon listens on
-      # $XDG_RUNTIME_DIR/docker.sock; DOCKER_HOST above keeps pointing at
-      # rootless podman so existing podman clients are unchanged.
+      # $XDG_RUNTIME_DIR/docker.sock, the address DOCKER_HOST above names.
       systemd.user.services.docker-rootless = {
         Unit = {
           Description = "Docker daemon (rootless)";
