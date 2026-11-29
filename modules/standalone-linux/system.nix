@@ -238,6 +238,22 @@ in
       '';
     };
 
+    # Harbor's Docker egress sidecar enforces its policy with nftables NAT,
+    # redirect, and reject rules. The kernel loads nft_redir, nft_reject, and
+    # the NAT helpers on first use, and autoload needs a module tree that
+    # matches the running kernel. Loading the set at boot turns a missing tree
+    # into a failed systemd-modules-load unit instead of a half-applied egress
+    # policy inside a container.
+    environment.etc."modules-load.d/nftables-egress.conf".text = ''
+      nft_chain_nat
+      nft_fib_inet
+      nft_masq
+      nft_nat
+      nft_redir
+      nft_reject
+      nft_reject_inet
+    '';
+
     # Both directories hold runtime and node-identity state rather than data
     # private to one unit, so activation creates them instead of tying their
     # lifetime to tailscaled. The paths are the ones the distribution package

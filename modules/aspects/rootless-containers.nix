@@ -39,6 +39,21 @@
         virtualisation.podman.dockerSocket.enable = lib.mkForce false;
         systemd.sockets.podman.wantedBy = lib.mkForce [ ];
 
+        # A container egress controller such as Harbor's Docker sidecar builds
+        # its policy from nftables NAT, redirect, and reject rules. The reject
+        # and redirect expressions are modules that the kernel loads on first
+        # use, so declare them at boot: a kernel without a matching module tree
+        # then fails systemd-modules-load instead of a container policy.
+        boot.kernelModules = [
+          "nft_chain_nat"
+          "nft_fib_inet"
+          "nft_masq"
+          "nft_nat"
+          "nft_redir"
+          "nft_reject"
+          "nft_reject_inet"
+        ];
+
         # Rootless sockets live in the user manager; lingering keeps them
         # reachable outside an interactive login session.
         users.users.${user}.linger = true;
