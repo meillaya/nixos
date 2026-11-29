@@ -184,7 +184,7 @@ in
           fi
         '';
       programs = (import ../shared/home-manager.nix { inherit config pkgs lib; })
-        // (import ../shared/shell/nushell.nix { });
+        // (import ../shared/shell/nushell.nix { inherit config pkgs; });
     };
   };
 }

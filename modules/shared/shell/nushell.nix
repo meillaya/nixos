@@ -1,13 +1,19 @@
-{ ... }:
+{ config, pkgs, ... }:
+let
+  # The profile directory always holds the current generation's session file.
+  sessionVars = "${config.home.profileDirectory}/etc/profile.d/hm-session-vars.sh";
+in
 {
   # Nushell is the interactive login shell. Bash remains the fallback for
   # activation scripts and recovery.
   nushell = {
     enable = true;
-    # Adopt the 26.11 default: source the Home Manager session environment in
-    # env.nu so Nushell sees home.sessionVariables and home.sessionPath even
-    # when the launcher did not inherit them.
-    loadSessionVariables = true;
+    # extraEnv reads sessionVars directly. Home Manager's own loader runs
+    # hm-session-vars.sh from a helper that inherits __HM_SESS_VARS_SOURCED, and
+    # the file returns early while that marker is set, so a shell kept the
+    # values of the generation the login session started with and a switch
+    # never reached it.
+    loadSessionVariables = false;
     settings = {
       show_banner = false;
       show_hints = true;
@@ -21,6 +27,42 @@
       color_config.hints = "light_cyan";
     };
     extraEnv = ''
+      # Load the session variables of the current Home Manager generation.
+      # Home Manager's loader runs hm-session-vars.sh from a helper that
+      # inherits __HM_SESS_VARS_SOURCED, and the file returns early while that
+      # marker is set, which pinned every shell to the generation the login
+      # session started with. Clear the marker for this read, apply only the
+      # values that differ from the inherited environment, and let the PATH
+      # block below merge the rest.
+      try {
+        let session_file = "${sessionVars}"
+        let session_env = (^${pkgs.bash}/bin/bash --noprofile --norc -c 'unset __HM_SESS_VARS_SOURCED; . "$1" >/dev/null; exec env' _ $session_file)
+        let current_env = $env
+        let skip = [ "_" "SHLVL" "PWD" "OLDPWD" "_AST_FEATURES" "LAST_EXIT_CODE" ]
+        let changed = (
+          $session_env
+          | lines
+          | parse --regex '^(?<name>[A-Za-z_][A-Za-z0-9_]*)=(?<value>.*)$'
+          | where {|row| $row.name not-in $skip }
+          | where {|row|
+              let current = (
+                if $row.name in ($current_env | columns) {
+                  $current_env | get $row.name
+                } else {
+                  null
+                }
+              )
+              ($current == null) or ($current != $row.value)
+            }
+          | reduce --fold {} {|row, acc| $acc | insert $row.name $row.value }
+        )
+        load-env $changed
+        # Nushell keeps PATH as a list, so split the shell's colon form back.
+        if "PATH" in $changed {
+          $env.PATH = ($changed.PATH | split row (char esep))
+        }
+      } catch { }
+
       # User-installed tools (dsh, hermes, ...) live in ~/.local/bin.
       # bash adds these explicitly, but nushell did not: it only saw them
       # when launched from a login shell. A GUI-launched kitty inherits
