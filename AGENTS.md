@@ -18,7 +18,8 @@ any whole disk.
 
 ```
 nixos/
-├── flake.nix            # inputs only + one mkFlake call; import-tree ./modules
+├── flake.nix            # no flake inputs: one mkFlake call over .tack pins
+├── .tack/               # pins.toml, pins.lock.json, vendored resolver
 ├── modules/
 │   ├── aspects/         # FLAT: hosts, roles, platforms, feature aspects
 │   │                    # inventory.nix schema.nix nixpkgs.nix
@@ -84,6 +85,7 @@ profile record.
 | Change the installer | `distro/scripts/install.py` + `distro/pkgs/distro-installer.nix` | `--test` covers disk logic |
 | Change the graphical installer | `distro/scripts/install-gui.sh` + `distro/pkgs/distro-installer-gui.nix` | Zenity wrapper over the console installer |
 | Add or pin a package | `zix add ...` | `tools/zix/README.md` |
+| Change an input pin | `.tack/pins.toml` | `tack update <pin>`; nixpkgs and home-manager are frozen |
 | Change zix | `zix.json` | targets, tools, switches, checks |
 | Change agent rules | `agent-settings.nix`, `agents/excalidraw.nix` | render with `nix build .#agent-settings` |
 | Allow unfree | `lib/nixpkgs.nix` | name-only list |
@@ -147,7 +149,7 @@ profile record.
 nix run .#build                # build the current host
 nix run .#build-switch         # build and activate the current host
 nix run .#home-switch          # standalone Home Manager switch
-nix run .#update               # flake inputs + source pins
+nix run .#update               # tack pins + source pins
 nix run .#clean                # delete generations older than 7 days
 nix run .#zix -- --help        # developer tool
 nix build .#agent-settings     # render the merged agent rules
@@ -176,5 +178,12 @@ nix-instantiate --eval --strict --expr 'import ./tests/dendritic-config-eval.nix
 - The live ISO's installer needs UEFI, at least 16 GiB, and a non-live disk.
 - LUKS, Secure Boot, persistence/vaults, public-release hardening, and the
   MeccanicOS command-bar/AI/fleet features are deferred.
-- The distro pins the same nixpkgs revision as the fleet and follows it through
-  the `nixos-config` input; keep the two pins in step when updating.
+- Pins live in `.tack/pins.toml` and are locked in `.tack/pins.lock.json`;
+  `flake.nix` declares no inputs. `tack update` moves them, `tack look` shows
+  drift, `tack freeze`/`unfreeze` gate a move. nixpkgs and home-manager are
+  frozen: move one with `tack update nixpkgs`, on purpose.
+- `.tack/` must stay git-tracked. Nix cannot see an untracked resolver, so a
+  fresh clone without it fails to evaluate.
+- The distro declares only the `nixos-config` path input. The tack pins travel
+  inside that path, so the ISO builds from the fleet's nixpkgs and there is no
+  second pin to keep in step.

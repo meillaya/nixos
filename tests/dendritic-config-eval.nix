@@ -1,13 +1,16 @@
 { flake ? builtins.getFlake ("path:" + toString ../.) }:
 let
-  policy = import ../lib/nixpkgs.nix { inputs = flake.inputs; };
+  # Inputs live in .tack now and the flake declares none, so `flake.inputs` is
+  # empty. The resolver is the single source here too.
+  inputs = import ../.tack { };
+  policy = import ../lib/nixpkgs.nix { inherit inputs; };
   policyConfig = policy.config;
   policyLinuxPkgs = policy.mkPkgs "x86_64-linux";
   nixos = flake.nixosConfigurations.remembrance.config;
   entropy = flake.darwinConfigurations.entropy.config;
   massive = flake.homeConfigurations.massive.config;
   system = flake.systemConfigs.massive.config;
-  lib = flake.inputs.nixpkgs.lib;
+  lib = inputs.nixpkgs.lib;
   packageName = package: package.pname or package.name or (builtins.baseNameOf (toString package));
   hasPackages = names: packages:
     let present = map packageName packages;

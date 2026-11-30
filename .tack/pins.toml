@@ -1,0 +1,93 @@
+# tack pins
+# edit by hand or with `tack add` / `tack rm` / `tack freeze`
+# nix reads pins.lock.json; this file drives `tack update`
+
+# Treewide follows. Replaces the nine per-input `inputs.X.follows = "nixpkgs"`
+# lines the flake used to carry, plus the duplicate flake-parts copy that
+# system-manager brings and the three `nix-systems/default` copies.
+# `tack dedup` produced the flake-parts and systems rows.
+[all_follow]
+nixpkgs = "nixpkgs"
+flake-parts = "flake-parts"
+# Every input that calls itself `systems` is nix-systems/default, pulled three
+# times before. One pin, named for what it is, instead of an anonymous one.
+systems = "nix-systems"
+
+[inputs.nix-systems]
+url = "github:nix-systems/default"
+
+# Held frozen at the rev this fleet ran on 2026-11-29. `tack update` will not
+# move a frozen pin; `tack update nixpkgs` will, deliberately. A nixpkgs move is
+# the one bump that needs a full `nix flake check` and a host reboot, so it is
+# kept behind an explicit command.
+[inputs.nixpkgs]
+url = "github:nixos/nixpkgs/nixos-unstable"
+frozen = true
+
+[inputs.home-manager]
+url = "github:nix-community/home-manager"
+frozen = true
+
+# tack itself, so `tack update`, `.#update` and the hosts all run the same
+# version as the vendored resolver. Follows release tags, not the branch.
+[inputs.tack]
+url = "github:manic-systems/tack"
+tag = "v{version}"
+
+[inputs.den]
+url = "github:denful/den/1614f6f8ed435c5bb257408bf91fd662f9aac43e"
+frozen = true
+
+[inputs.noctalia]
+# The release tag rather than the `cachix` branch, which runs past the release.
+# Kept as an explicit URL on purpose: `tag = "v{version}"` resolves the newest
+# release and `frozen` does not hold it back (v5.6.0 on the first update).
+url = "github:noctalia-dev/noctalia/v5.5.0"
+# The release carries its own nixpkgs lock; following ours breaks the upstream
+# Cachix artifacts.
+exclude_follow = [ "nixpkgs" ]
+
+[inputs.darwin]
+url = "github:LnL7/nix-darwin/master"
+
+[inputs.sops-nix]
+url = "github:Mic92/sops-nix"
+
+[inputs.spicetify-nix]
+url = "github:Gerg-L/spicetify-nix"
+
+[inputs.zen-browser]
+url = "github:0xc000022070/zen-browser-flake"
+
+[inputs.zen-browser.follows]
+home-manager = "home-manager"
+
+[inputs.helium]
+url = "github:AlvaroParker/helium-nix"
+
+[inputs.helium.follows]
+flake-compat = "flake-compat"
+
+[inputs.luciole]
+url = "github:noctalia-dev/luciole"
+
+[inputs.nix-plist-manager]
+url = "github:sushydev/nix-plist-manager"
+
+[inputs.flake-parts]
+url = "github:hercules-ci/flake-parts"
+
+[inputs.flake-parts.follows]
+nixpkgs-lib = "nixpkgs"
+
+[inputs.import-tree]
+url = "github:vic/import-tree"
+
+[inputs.flake-compat]
+url = "github:edolstra/flake-compat"
+
+[inputs.system-manager]
+url = "github:numtide/system-manager"
+
+[inputs.multiverse]
+url = "github:fzakaria/nixpkgs-multiverse"

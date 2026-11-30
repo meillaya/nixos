@@ -555,20 +555,26 @@ updaters. The local updater covers the Linux Home Manager theme sources
 URLs and hashes in `modules/linux/home-manager.nix`.
 
 ```bash
-nix run .#update                                # inputs plus theme pins
+nix run .#update                                # pins plus theme pins
 nix run .#update -- nixpkgs home-manager        # selected inputs
 nix run .#update -- --flake-only                # skip the local updaters
 nix run .#update -- --local-only --package linux-home-sources
 ```
 
-After a nixpkgs bump, keep the distro in step. `distro/flake.nix` pins the fleet
-revision explicitly because a path input carries no lock of its own:
+Pins live in `.tack/pins.toml` and are locked in `.tack/pins.lock.json`;
+`flake.nix` declares no inputs. `nixpkgs` and `home-manager` are frozen, so a
+move has to name them:
 
 ```bash
-# after the root flake.lock moved to a new nixpkgs rev:
-# set nixpkgs.url in distro/flake.nix to that rev, then
-cd distro && nix flake update nixos-config
+tack look                     # what would move, without writing the lock
+nix run .#update -- nixpkgs   # move nixpkgs on purpose
+tack freeze home-manager      # gate a pin; `tack unfreeze` re-opens it
 ```
+
+The distro needs no pin of its own. A path input carries no lock, but the tack
+pins travel inside the path, so the ISO builds from the fleet's nixpkgs and the
+old two-pin rule is gone. Keep `.tack/` git-tracked: Nix cannot see an
+untracked resolver.
 
 Several bumps need a follow-up:
 

@@ -2,16 +2,16 @@
   description = "MeiNixOS live ISO and installer, built from the real workstation profile";
 
   inputs = {
-    # Mirror the parent fleet pin. A path input does not carry its own lock into
-    # the consumer, so the distro pins the same nixpkgs revision explicitly and
-    # follows it through nixos-config.
-    nixpkgs.url = "github:nixos/nixpkgs/04906337b6d53e8bb0eaf0470ae9f070a4d4eb55";
+    # The parent fleet owns every pin: its inputs come from .tack, which travels
+    # with the path input, so the distro declares no second pin. Before tack this
+    # needed an explicit nixpkgs pin plus a follows, because a path input does
+    # not carry its own lock and the whole fleet input graph was re-resolved
+    # here.
     # The personal flake is the source of the real workstation profile. The
     # NixOS configuration below extends nixosConfigurations.remembrance rather
     # than duplicating a distro-only role chain.
     nixos-config = {
       url = "path:..";
-      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 

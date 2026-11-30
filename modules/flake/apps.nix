@@ -278,6 +278,9 @@ EOF
   mkUpdateApp = system:
     let
       pkgs = mkConfiguredPkgs system;
+      # tack is itself a pin, so `.#update` and the vendored resolver share one
+      # version. The nixpkgs copy is 1.x and does not understand the 2.x lock.
+      tackPkg = inputs.tack.packages.${system}.default;
       linuxHomeSourcesUpdater = pkgs.writeShellApplication {
         name = "update-linux-home-sources";
         runtimeInputs = [
@@ -414,14 +417,14 @@ PY
 
         usage() {
           cat <<'EOF'
-Usage: nix run .#update -- [options] [flake-input...]
+Usage: nix run .#update -- [options] [pin...]
 
-Updates flake inputs and repo-local source pins.
+Updates tack pins and repo-local source pins.
 
 Options:
-  --flake-only       Run only nix flake update
+  --flake-only       Run only tack update
   --local-only       Run only local package updaters
-  --skip-flake       Do not run nix flake update
+  --skip-flake       Do not run tack update
   --skip-local       Do not run local package updaters
   --package NAME     Run only the named local package updater; repeatable
   -h, --help         Show this help
@@ -491,7 +494,7 @@ EOF
         done
 
         if [ "$run_flake_update" -eq 1 ]; then
-          ${pkgs.nix}/bin/nix flake update "''${flake_args[@]}"
+          ${tackPkg}/bin/tack update "''${flake_args[@]}"
         fi
 
         package_selected() {

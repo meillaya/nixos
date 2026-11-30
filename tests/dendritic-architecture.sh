@@ -8,7 +8,14 @@ a=modules/aspects
 
 grep -Fq 'inputs.flake-parts.lib.mkFlake' flake.nix
 grep -Fq 'inputs.import-tree ./modules' flake.nix
-grep -Fq 'github:denful/den/1614f6f8ed435c5bb257408bf91fd662f9aac43e' flake.nix
+# The input lock moved to tack; the den pin must still be the same commit.
+grep -Fq 'github:denful/den/1614f6f8ed435c5bb257408bf91fd662f9aac43e' .tack/pins.toml
+# One pin source: flake.nix carries no pin URLs of its own.
+test -f .tack/pins.toml
+if grep -Eq 'github:|gitlab:|git\+|https://' flake.nix; then
+  echo 'flake.nix pins something; pins belong in .tack/pins.toml' >&2
+  exit 1
+fi
 grep -Fq 'inputs.den.flakeModules.strict' modules/flake/dendritic.nix
 grep -Fq 'inputs.import-tree ../aspects' modules/flake/dendritic.nix
 
