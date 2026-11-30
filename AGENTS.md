@@ -90,7 +90,7 @@ profile record.
 | Change the fleet key | `lib/keys.nix` | one public key |
 | Change binary caches | `lib/nix-caches.nix` | one list for all hosts |
 | Build the ISO | `nix build ./distro#iso.live` | x86_64-linux only |
-| Run checks | `tests/`, `distro/tests/` | see COMMANDS |
+| Run checks | `docs/CHECKS.md` | what to run after touching what |
 
 ## CONVENTIONS
 
