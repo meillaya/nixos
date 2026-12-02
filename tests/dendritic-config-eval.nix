@@ -162,6 +162,7 @@ assert builtins.attrNames flake.apps.x86_64-linux == [
   "home-switch"
   "nh"
   "search-pkgs"
+  "tack"
   "update"
   "zix"
 ];
@@ -170,6 +171,7 @@ assert builtins.attrNames (flake.apps.aarch64-darwin or { }) == [
   "build-switch"
   "clean"
   "search-pkgs"
+  "tack"
   "update"
   "zix"
 ];

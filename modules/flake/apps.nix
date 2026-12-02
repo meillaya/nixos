@@ -540,6 +540,12 @@ EOF
         pathDeps = lib.optionals (nhPkg != null) [ nhPkg ];
       };
       "clean" = mkApp "clean" system { };
+      # The pin tool itself, at the version .tack's vendored resolver was
+      # generated with. nixpkgs still ships 1.x, which cannot read the 2.x lock.
+      "tack" = {
+        type = "app";
+        program = "${inputs.tack.packages.${system}.default}/bin/tack";
+      };
     } // lib.optionalAttrs (nhPkg != null) {
       "nh" = {
         type = "app";
@@ -554,6 +560,10 @@ EOF
       "build-switch" = mkApp "build-switch" system { };
       "clean" = mkApp "clean" system { };
       "update" = mkUpdateApp system;
+      "tack" = {
+        type = "app";
+        program = "${inputs.tack.packages.${system}.default}/bin/tack";
+      };
     };
 in {
   perSystem = { system, ... }: {

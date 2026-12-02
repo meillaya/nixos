@@ -4,7 +4,16 @@
     let pkgs = inputs.nixpkgs.legacyPackages.${system};
     in {
       devShells.default = with pkgs; mkShell {
-        nativeBuildInputs = [ bashInteractive bash-language-server git python3 shellcheck ];
+        nativeBuildInputs = [
+          bashInteractive
+          bash-language-server
+          git
+          # The pin tool, at the version .tack's vendored resolver was generated
+          # with. nixpkgs still ships tack 1.x, which cannot read the 2.x lock.
+          inputs.tack.packages.${system}.default
+          python3
+          shellcheck
+        ];
         shellHook = ''
           export EDITOR=vim
           # Run the working-tree zix when in the repo, else the flake's copy.
