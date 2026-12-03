@@ -34,10 +34,10 @@ nixos/
 │   └── standalone-linux/# standalone HM home and system-manager layer
 ├── distro/              # SEPARATE flake: ISO, installer, live/installed modules
 │   ├── flake.nix
-│   ├── modules/         # identity, base, live, installed, iso, installer
+│   ├── modules/         # identity, base, live, installed, iso, installer, encrypted
 │   ├── pkgs/            # installer and Zenity GUI wrappers
 │   ├── scripts/         # install.py, install-gui.sh
-│   └── tests/           # config-eval, installer-disk-vm
+│   └── tests/           # config-eval, installer-disk-vm, installer-installs-and-boots
 ├── apps/<system>/       # committed build/switch/clean scripts
 ├── tests/               # architecture, boundaries, config-eval, script args
 ├── pkgs/                # repo-local derivations (helium, omniwm, ...)
@@ -54,7 +54,8 @@ nixos/
 - `remembrance`, `antagony`: NixOS x86_64 workstations.
 - `entropy`: nix-darwin aarch64-darwin.
 - `massive`: standalone Home Manager plus `systemConfigs.massive`.
-- The distro flake owns `live` and `installed`; they are not main-flake hosts.
+- The distro flake owns `live` and the four `installed-<host>-<plain|luks>`
+  variants; they are not main-flake hosts.
 
 Identity lives in `modules/aspects/inventory.nix` under
 `users.mei.identity`. Host aspects read `host.users.mei.identity` and
@@ -69,7 +70,7 @@ profile record.
 | Add or change a host | `modules/aspects/inventory.nix`, `modules/aspects/<host>.nix` | identity only in the entity |
 | Add a capability | `modules/aspects/<kebab-name>.nix` | select it from a role/platform |
 | Change the personal chain | `modules/aspects/{linux,darwin,workstation-*}.nix` | inward-only |
-| Change the distro | `distro/` | separate flake; extends `remembrance` |
+| Change the distro | `distro/` | separate flake; extends `remembrance` and `antagony` |
 | Change the standalone system layer | `modules/standalone-linux/system.nix` | system-manager owns `/etc`, units, users, wrappers |
 | Add a CachyOS package or change fish removal | `modules/standalone-linux/cachyos.nix` | pacman bootstrap unit |
 | Change the SDDM theme | `modules/standalone-linux/cachyos.nix`, `pkgs/thyx.nix` | pinned v1.1.0; Blush preset |
@@ -82,7 +83,7 @@ profile record.
 | Change session recovery | `modules/standalone-linux/cachyos.nix`, `system.nix` | autologin, coredump, journal |
 | Change the Nix update guard | `tools/gaming-update` | builds in a temporary copy |
 | Change storage labels | `modules/nixos/storage-labels.nix` | `NIXBOOT`, `NIXROOT`; `my.storage.labels.enable` |
-| Change the installer | `distro/scripts/install.py` + `distro/pkgs/distro-installer.nix` | `--test` covers disk logic |
+| Change the installer | `distro/scripts/install.py` + `distro/pkgs/distro-installer.nix` | `--test` covers plain and encrypted disk logic; `encrypted.nix` is the initrd side |
 | Change the graphical installer | `distro/scripts/install-gui.sh` + `distro/pkgs/distro-installer-gui.nix` | Zenity wrapper over the console installer |
 | Add or pin a package | `zix add ...` | `tools/zix/README.md` |
 | Change an input pin | `.tack/pins.toml` | `tack update <pin>`; nixpkgs and home-manager are frozen |
@@ -103,15 +104,17 @@ profile record.
   or a commit message. The `agent-settings` package and check import it, so a
   broken edit fails evaluation.
 - Aspect files are flat and named `<kebab-name>.nix`.
-- `distro/modules/*` are raw NixOS modules consumed by the distro flake. They do
+- `distro/modules/*` are raw NixOS modules consumed by the distro flake.
+  `encrypted.nix` is only imported by the `luks` variants. They do
   not take the Den `host` argument.
 - Storage is a label contract. Never add a disk ID, UUID, `diskById`, disko
   device, or per-host storage branch.
 - `zix` owns package-list edits. Entries live between `# BEGIN zix` / `# END
   zix` or in `zix/managed/`; the manifest is canonical. zix is a developer tool,
   not a host package.
-- One ISO only: `distro/flake.nix`. The installer copies the prebuilt
-  `nixosConfigurations.installed` closure, which is the real workstation profile.
+- One ISO only: `distro/flake.nix`. The installer copies the prebuilt variant
+  the operator chose, and each variant is the real workstation profile of its
+  host.
 - Nushell is the login shell; Bash is the fallback. Zsh is not a login shell,
   but the Powerlevel10k config at `modules/shared/config/p10k.zsh` is kept on
   purpose; do not remove it. Do not add fish or zsh to `environment.shells`,
@@ -176,7 +179,11 @@ nix-instantiate --eval --strict --expr 'import ./tests/dendritic-config-eval.nix
 - `nix flake check` runs the fleet checks. The distro has its own check and VM
   test.
 - The live ISO's installer needs UEFI, at least 16 GiB, and a non-live disk.
-- LUKS, Secure Boot, persistence/vaults, public-release hardening, and the
+- The installer asks which host this is (remembrance or antagony) and whether
+  to encrypt the disk, then copies the matching prebuilt system. The encrypted
+  layout is a LUKS2 container labelled NIXCRYPT with a btrfs NIXROOT inside;
+  the ESP stays plain. The four variants are built by the distro flake.
+- Secure Boot, persistence/vaults, public-release hardening, and the
   MeccanicOS command-bar/AI/fleet features are deferred.
 - Pins live in `.tack/pins.toml` and are locked in `.tack/pins.lock.json`;
   `flake.nix` declares no inputs. `tack update` moves them, `tack look` shows

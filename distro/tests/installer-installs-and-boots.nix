@@ -13,7 +13,12 @@
 # created, it has no -kernel, and it boots through OVMF and the systemd-boot
 # entry the installer wrote. `target.state_dir = installer.state_dir` is what
 # points the second QEMU at the disk the first one installed to.
-{ pkgs, liveConfig, installedToplevel }:
+#
+# The check runs twice through the flake: once plain (remembrance) and once with
+# a LUKS2 root (antagony). In the encrypted run the initrd asks for the
+# passphrase on the console, so the test types it there; that is the boot's
+# passphrase prompt, with no network in the VM.
+{ pkgs, liveConfig, installedToplevel, host, encrypted, luksPassword }:
 let
   liveToplevel = liveConfig.config.system.build.toplevel;
 
@@ -27,6 +32,14 @@ let
   targetDiskMiB = 65536;
   memorySize = 4096;
   cores = 4;
+
+  lib = pkgs.lib;
+  testName = "installer-installs-and-boots${lib.optionalString encrypted "-${host}-encrypted"}";
+  # The filesystem the tests mount to inspect the disk. For the encrypted run
+  # the payload is behind the LUKS mapper the test opens with the same
+  # passphrase the installer formatted it with.
+  rootDevice = if encrypted then "/dev/mapper/check" else "/dev/vda2";
+  installFlags = "--host ${host} " + (if encrypted then "--encrypt --luks-password-file /run/luks" else "--no-encrypt");
 
   liveFixture =
     { lib, ... }:
@@ -73,7 +86,7 @@ let
     };
 in
 pkgs.testers.runNixOSTest {
-  name = "installer-installs-and-boots";
+  name = testName;
   node.pkgsReadOnly = false;
   # qemu-vm falls back to TCG, so the check also runs on builders without
   # /dev/kvm. KVM is used automatically when it is there.
@@ -113,21 +126,31 @@ pkgs.testers.runNixOSTest {
         installer.succeed("nix-store --load-db < " + registration)
         installer.succeed("nix-store --check-validity " + installed)
 
-    with subtest("the installer installs the prebuilt system"):
+    with subtest("the installer installs the prebuilt ${host} system"):
         installer.succeed(
             "printf 'e2e-password\\n' > /run/install-password"
             " && chmod 600 /run/install-password"
         )
+        ${lib.optionalString encrypted ''
+          installer.succeed("printf '%s' '${luksPassword}' > /run/luks && chmod 600 /run/luks")
+        ''}
         out = installer.succeed(
             "nixos-install-tui --disk /dev/vda --yes --non-interactive"
-            " --password-file /run/install-password",
+            " --password-file /run/install-password ${installFlags}",
             timeout=2400,
         )
         assert "install: complete" in out, out
+        assert "install: host ${host}" in out, out
+        assert "free on the target" in out, out
 
-    with subtest("the target disk carries both labels"):
+    with subtest("the target disk carries the expected labels"):
         installer.succeed("blkid -o value -s LABEL /dev/vda1 | grep -Fx NIXBOOT")
-        installer.succeed("blkid -o value -s LABEL /dev/vda2 | grep -Fx NIXROOT")
+        ${if encrypted then ''
+          assert installer.succeed("blkid -o value -s TYPE /dev/vda2").strip() == "crypto_LUKS"
+          assert installer.succeed("blkid -o value -s LABEL /dev/vda2").strip() == "NIXCRYPT"
+        '' else ''
+          installer.succeed("blkid -o value -s LABEL /dev/vda2 | grep -Fx NIXROOT")
+        ''}
 
     with subtest("the ESP carries systemd-boot and a real entry"):
         installer.succeed("mkdir -p /run/esp && mount -o ro /dev/vda1 /run/esp")
@@ -144,20 +167,33 @@ pkgs.testers.runNixOSTest {
                     path = line.split(None, 1)[1].strip()
                     installer.succeed("test -f /run/esp" + path)
 
+    ${lib.optionalString encrypted ''
+      with subtest("the LUKS2 container holds a btrfs NIXROOT"):
+        installer.succeed("cryptsetup isLuks /dev/vda2")
+        # install.py consumes and removes the passphrase file, so write it
+        # again for the inspection open.
+        installer.succeed("printf '%s' '${luksPassword}' > /run/luks && chmod 600 /run/luks")
+        installer.succeed("cryptsetup open --key-file /run/luks /dev/vda2 check")
+        assert installer.succeed("blkid -o value -s LABEL /dev/mapper/check").strip() == "NIXROOT"
+        installer.succeed("mkdir -p /run/uuidcheck && mount -o ro,subvolid=5 /dev/mapper/check /run/uuidcheck")
+        installer.succeed("umount /run/uuidcheck")
+    ''}
+
     with subtest("the root filesystem has the four subvolumes"):
         installer.succeed(
-            "mkdir -p /run/rootfs && mount -o ro,subvolid=5 /dev/vda2 /run/rootfs"
+            "mkdir -p /run/rootfs && mount -o ro,subvolid=5 ${rootDevice} /run/rootfs"
         )
         subvolumes = installer.succeed("btrfs subvolume list /run/rootfs")
         for subvolume in ("@root", "@home", "@nix", "@log"):
             assert subvolume in subvolumes, (subvolume, subvolumes)
+        installer.succeed("umount /run/rootfs")
 
     with subtest("the installed generation and flake source are on the disk"):
         installer.succeed(
-            "mkdir -p /run/target-root && mount -o ro,subvol=@root /dev/vda2 /run/target-root"
+            "mkdir -p /run/target-root && mount -o ro,subvol=@root ${rootDevice} /run/target-root"
         )
         installer.succeed(
-            "mkdir -p /run/target-nix && mount -o ro,subvol=@nix /dev/vda2 /run/target-nix"
+            "mkdir -p /run/target-nix && mount -o ro,subvol=@nix ${rootDevice} /run/target-nix"
         )
         installer.succeed("test -f /run/target-root/etc/nixos/flake.nix")
         installer.succeed("test -f /run/target-root/etc/nixos/distro/flake.nix")
@@ -168,8 +204,9 @@ pkgs.testers.runNixOSTest {
         # built with, not something rebuilt in the VM.
         assert profile == installed, (profile, installed)
 
-    for mount in ("/run/target-nix", "/run/target-root", "/run/rootfs", "/run/esp"):
+    for mount in ("/run/target-nix", "/run/target-root", "/run/esp"):
         installer.succeed("umount " + mount)
+    ${lib.optionalString encrypted ''installer.succeed("cryptsetup close check")''}
     installer.succeed("sync")
     installer.shutdown()
 
@@ -177,6 +214,12 @@ pkgs.testers.runNixOSTest {
     # state directory, so its diskImage is the installed disk.
     target.state_dir = installer.state_dir
     target.start()
+    ${lib.optionalString encrypted ''
+      # The initrd asks for the passphrase on the console; type it there. This
+      # is the real passphrase prompt, with no network in the VM.
+      target.wait_for_console_text("passphrase", timeout=600)
+      target.send_chars("${luksPassword}\n")
+    ''}
     target.wait_for_unit("multi-user.target", timeout=2400)
 
     with subtest("the installed system cold-booted from firmware"):
@@ -199,7 +242,7 @@ pkgs.testers.runNixOSTest {
         assert "title: MeiNixOS" in status, status
 
     with subtest("it is the installed profile, not the live session"):
-        assert target.succeed("uname -n").strip() == "remembrance"
+        assert target.succeed("uname -n").strip() == "${host}"
         booted = target.succeed("readlink -f /run/booted-system").strip()
         current = target.succeed("readlink -f /run/current-system").strip()
         assert booted == installed, (booted, installed)
@@ -214,10 +257,29 @@ pkgs.testers.runNixOSTest {
         assert target.succeed("systemctl is-enabled tailscaled").strip() == "enabled"
         assert target.succeed("systemctl is-enabled syncthing").strip() == "enabled"
 
-    with subtest("the installed root filesystem is the disk layout"):
-        root = target.succeed("findmnt -no SOURCE,OPTIONS /")
-        assert "subvol=/@root" in root, root
+    ${lib.optionalString encrypted ''
+      with subtest("the root is on the LUKS mapper the initrd opened"):
+        root = target.succeed("findmnt -no SOURCE,FSTYPE /")
+        assert "/dev/mapper/" in root, root
+        assert "btrfs" in root, root
+        # cryptsetup status is the authoritative check: the mapper is active
+        # and it is the LUKS2 container the installer formatted.
+        status = target.succeed("cryptsetup status nixroot")
+        print(status)
+        assert "is active" in status, status
+        assert "LUKS2" in status, status
+        target.succeed("test -e /dev/mapper/nixroot")
+    ''}
+    ${lib.optionalString (!encrypted) ''
+      with subtest("the root is the plain NIXROOT btrfs"):
+        # findmnt renders the source as /dev/vda2[/@root] for a subvolume.
+        root = target.succeed("findmnt -no SOURCE,FSTYPE /")
+        assert "/@root" in root, root
+        assert "btrfs" in root, root
         assert target.succeed("blkid -o value -s LABEL /dev/vda2").strip() == "NIXROOT"
+    ''}
+
+    with subtest("the rest of the disk layout"):
         boot = target.succeed("findmnt -no SOURCE,FSTYPE /boot")
         assert "/dev/vda1" in boot and "vfat" in boot, boot
         target.succeed("test -f /etc/nixos/flake.nix")

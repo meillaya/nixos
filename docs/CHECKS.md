@@ -58,15 +58,25 @@ visible.
 ```bash
 cd distro
 nix flake check --no-build             # evaluate every distro check and output
-nix build .#checks.x86_64-linux.installer-disk-vm   # installer changes, under a minute
+nix build .#checks.x86_64-linux.installer-disk-vm   # plain and encrypted disk phase, under a minute
 nix build .#checks.x86_64-linux.installer-installs-and-boots
+nix build .#checks.x86_64-linux.installer-installs-and-boots-antagony-encrypted
 nix build .#iso.live                   # ISO, live, and installed profile changes
 ```
 
+`installer-disk-vm` runs the installer's disk phase twice on the same blank
+disk, once unencrypted and once with a LUKS2 root, and asserts the labels, the
+GPT types, the btrfs subvolumes, and `cryptsetup isLuks` plus the `NIXCRYPT`
+label for the encrypted pass.
+
 `installer-installs-and-boots` installs the prebuilt workstation closure onto a
 blank disk and cold-boots it, so it needs about 33 GiB of closure and a 64 GiB
-target. Run it before cutting an ISO, not on every change; CI evaluates the
-distro checks instead of building them for that reason.
+target. The `antagony-encrypted` sibling does the same with a LUKS2 root: it
+formats the disk with a test passphrase, the target boots through the initrd
+passphrase prompt (the test types it on the console, no network), and it
+asserts the root is on the dm-crypt mapper and the hostname is antagony. Run
+them before cutting an ISO, not on every change; CI evaluates the distro checks
+instead of building them for that reason.
 
 `distro/flake.nix` pins nixpkgs explicitly because a path input carries no lock
 of its own, and the distro re-resolves the rest of the fleet graph. After a root
@@ -94,8 +104,8 @@ sops --decrypt secrets/github-ssh.yaml > /dev/null
 
 ## What no check covers
 
-- the installer's claim that the installed system boots. `installer-disk-vm`
-  stops after partitioning and mounting, by design
+- a real disk: the installer checks use a blank virtio disk and OVMF, not a
+  physical NVMe with its firmware quirks
 - restores, backups, printer and scanner behavior, hardware quirks, and a game
   actually running
 - secrets decryption, as above

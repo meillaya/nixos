@@ -28,6 +28,11 @@
         default = "NIXROOT";
         description = "Btrfs label of the installed root filesystem.";
       };
+      luks = lib.mkOption {
+        type = lib.types.str;
+        default = "NIXCRYPT";
+        description = "LUKS2 label of the encrypted root container.";
+      };
     };
   };
 

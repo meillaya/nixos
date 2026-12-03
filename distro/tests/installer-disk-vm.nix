@@ -1,6 +1,7 @@
 # Boot the live profile in a VM with one blank disk and run the installer's disk
-# phase against it. No system is installed: --test stops after the label,
-# filesystem, and mount checks, so this stays a check that runs in seconds.
+# phase against it twice: once plain and once encrypted. No system is
+# installed: --test stops after the label, filesystem, and mount checks, so
+# this stays a check that runs in under a minute.
 #
 # The live node is direct-booted: no bootloader, tmpfs root, OVMF present. The
 # only persistent disk in the VM is the install target, the same shape the full
@@ -56,30 +57,81 @@ pkgs.testers.runNixOSTest {
         assert "/dev/vda" in listed, listed
         assert "/dev/vdb" not in listed, listed
 
-    with subtest("the installer partitions and mounts the blank disk"):
+    with subtest("the installer asks for a host and an encryption choice"):
+        hosts = installer.succeed("nixos-install-tui --list-hosts")
+        assert '"remembrance"' in hosts, hosts
+        assert '"antagony"' in hosts, hosts
+
+    with subtest("the installer partitions and mounts a plain disk"):
         output = installer.succeed(
-            "nixos-install-tui --test --disk /dev/vda --yes --non-interactive"
+            "nixos-install-tui --test --host remembrance --no-encrypt"
+            " --disk /dev/vda --yes --non-interactive"
         )
         assert "install: test mode complete" in output, output
         assert "NIXBOOT" in output, output
         assert "NIXROOT" in output, output
         for subvolume in ("@root", "@home", "@nix", "@log"):
             assert subvolume in output, (subvolume, output)
+        assert "install: host remembrance, unencrypted root" in output, output
 
-    with subtest("the target carries both labels and the UEFI ESP"):
+    with subtest("the plain target carries both labels and the UEFI ESP"):
         installer.succeed("blkid -o value -s LABEL /dev/vda1 | grep -Fx NIXBOOT")
         installer.succeed("blkid -o value -s LABEL /dev/vda2 | grep -Fx NIXROOT")
         installer.succeed("blkid -o value -s TYPE /dev/vda1 | grep -Fx vfat")
         installer.succeed("blkid -o value -s TYPE /dev/vda2 | grep -Fx btrfs")
 
-    # GPT type GUIDs, not the MBR hex codes: EF00/8300 make sfdisk abort the
-    # whole script with "Failed to add #1 partition: Invalid argument".
-    installer.succeed(
-        "sfdisk --part-type /dev/vda 1 | grep -Fx C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
-    )
-    installer.succeed(
-        "sfdisk --part-type /dev/vda 2 | grep -Fx 0FC63DAF-8483-4772-8E79-3D69D8477DE4"
-    )
-    installer.succeed("lsblk -o NAME,LABEL,PARTLABEL,FSTYPE /dev/vda")
+    with subtest("the plain GPT types are the UEFI and Linux GUIDs"):
+        installer.succeed(
+            "sfdisk --part-type /dev/vda 1 | grep -Fx C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+        )
+        installer.succeed(
+            "sfdisk --part-type /dev/vda 2 | grep -Fx 0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+        )
+
+    with subtest("the same disk encrypted is LUKS2 NIXCRYPT with btrfs inside"):
+        installer.succeed("umask 077; printf '%s' 'disk-vm-luks' > /run/luks")
+        output = installer.succeed(
+            "nixos-install-tui --test --host antagony --encrypt"
+            " --luks-password-file /run/luks --disk /dev/vda --yes --non-interactive"
+        )
+        assert "install: test mode complete" in output, output
+        assert "install: host antagony, encrypted root" in output, output
+        assert "NIXCRYPT" in output, output
+        assert "NIXROOT" in output, output
+        for subvolume in ("@root", "@home", "@nix", "@log"):
+            assert subvolume in output, (subvolume, output)
+
+    with subtest("the encrypted target is a LUKS2 container labelled NIXCRYPT"):
+        installer.succeed("cryptsetup isLuks /dev/vda2")
+        assert installer.succeed("blkid -o value -s TYPE /dev/vda2").strip() == "crypto_LUKS"
+        assert installer.succeed("blkid -o value -s LABEL /dev/vda2").strip() == "NIXCRYPT"
+        # The ESP stays a plain vfat filesystem.
+        installer.succeed("blkid -o value -s TYPE /dev/vda1 | grep -Fx vfat")
+        assert installer.succeed("blkid -o value -s LABEL /dev/vda1").strip() == "NIXBOOT"
+
+    with subtest("the LUKS payload is btrfs NIXROOT with the four subvolumes"):
+        # install.py consumes and removes the passphrase file, so write it
+        # again for the inspection open.
+        installer.succeed("umask 077; printf '%s' 'disk-vm-luks' > /run/luks")
+        installer.succeed("cryptsetup open --key-file /run/luks /dev/vda2 check")
+        assert installer.succeed("blkid -o value -s LABEL /dev/mapper/check").strip() == "NIXROOT"
+        assert installer.succeed("blkid -o value -s TYPE /dev/mapper/check").strip() == "btrfs"
+        installer.succeed(
+            "mkdir -p /run/rootfs && mount -o ro,subvolid=5 /dev/mapper/check /run/rootfs"
+        )
+        subvolumes = installer.succeed("btrfs subvolume list /run/rootfs")
+        for subvolume in ("@root", "@home", "@nix", "@log"):
+            assert subvolume in subvolumes, (subvolume, subvolumes)
+        installer.succeed("umount /run/rootfs")
+        installer.succeed("cryptsetup close check")
+
+    with subtest("the GPT types survive the encrypted layout"):
+        installer.succeed(
+            "sfdisk --part-type /dev/vda 1 | grep -Fx C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+        )
+        installer.succeed(
+            "sfdisk --part-type /dev/vda 2 | grep -Fx 0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+        )
+        installer.succeed("lsblk -o NAME,LABEL,PARTLABEL,FSTYPE /dev/vda")
   '';
 }

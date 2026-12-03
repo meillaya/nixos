@@ -635,26 +635,37 @@ rules for every markdown and Nix file.
 
 ## The distro flake
 
-`distro/` owns one live ISO and one installed profile. Both extend the real
-`remembrance` workstation configuration; the distro is not a second desktop
-role.
+`distro/` owns one live ISO and four installed variants, one per host and
+encryption choice. They extend the real `remembrance` and `antagony`
+workstation configurations; the distro is not a second desktop role.
 
-- `nixosConfigurations.installed` adds the distro identity and a mutable user so
-  the installer can set a password, then keeps SSH on. The first boot is the
-  named host.
+- `nixosConfigurations.installed-<host>-<plain|luks>` adds the distro identity
+  and a mutable user so the installer can set a password, then keeps SSH on.
+  The first boot is the named host. The only difference between plain and
+  encrypted is the initrd LUKS device; the disk layout is the installer's.
+- `nixosConfigurations.installed` is the default alias for
+  `installed-remembrance-plain`.
 - `nixosConfigurations.live` adds a tmpfs root, autologin as the live user,
   passwordless sudo, and turns off the personal keys, Tailscale, Syncthing, and
   label mounts.
-- `iso.live` adds the ISO plumbing, the installer packages, the installed
-  toplevel, and the flake source.
+- `iso.live` adds the ISO plumbing, the installer packages, all four installed
+  toplevels, and the flake source. Store dedup makes the four cheap: the hosts
+  differ only in hostname and plain and encrypted differ only in boot config.
 
 The installer writes the label contract from the storage section:
 
 - GPT partition 1: 1 GiB, type `EF00`, partlabel `NIXBOOT`, FAT32 label
-  `NIXBOOT`;
-- GPT partition 2: the remainder, type `8300`, partlabel `NIXROOT`, Btrfs label
-  `NIXROOT`;
-- Btrfs subvolumes `@root`, `@home`, `@nix`, and `@log`.
+  `NIXBOOT`. It is never encrypted, so the firmware can read it.
+- GPT partition 2, plain: the remainder, type `8300`, partlabel `NIXROOT`,
+  Btrfs label `NIXROOT`.
+- GPT partition 2, encrypted: the remainder, type `8300`, partlabel `NIXCRYPT`,
+  a LUKS2 container labelled `NIXCRYPT`; inside it a Btrfs label `NIXROOT`.
+- Btrfs subvolumes `@root`, `@home`, `@nix`, and `@log`, on the partition or on
+  the mapper.
+- `distro/modules/encrypted.nix` sets
+  `boot.initrd.luks.devices.nixroot.device = "/dev/disk/by-label/NIXCRYPT"`;
+  the root filesystem device stays `by-label/NIXROOT` because udev labels the
+  Btrfs on the mapper. The installer opens the mapper as `nixroot` too.
 
 ### Build and install
 
@@ -664,20 +675,30 @@ sudo dd if=result/iso/*.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
 The live ISO needs UEFI, at least 16 GiB, and a non-live disk. Boot the medium,
-wait for Niri, and the graphical installer opens. The console installer stays
-available:
+wait for Niri, and the graphical installer opens. It asks, in order, which host
+this is, whether to encrypt the disk, which disk to erase, the login password,
+and (when encrypting) the LUKS passphrase twice. The console installer asks the
+same questions:
 
 ```bash
 sudo nixos-install-tui
-sudo nixos-install-tui --list-disks            # JSON list of eligible disks
-sudo nixos-install-tui --test --disk /dev/vdb  # stop after the mounts
+sudo nixos-install-tui --list-disks                 # JSON list of eligible disks
+sudo nixos-install-tui --list-hosts                 # JSON list of installed hosts
+sudo nixos-install-tui --disk /dev/nvme0n1 --host remembrance --no-encrypt --yes
+sudo nixos-install-tui --disk /dev/nvme0n1 --host antagony --encrypt --yes \
+  --non-interactive --password-file /run/user/1000/password \
+  --luks-password-file /run/user/1000/luks
+sudo nixos-install-tui --test --disk /dev/vdb --host remembrance --no-encrypt
 ```
 
 The installer rejects read-only disks, the live medium, USB transports, zram,
-device-mapper devices, and disks below 16 GiB. It creates the partitions and
-subvolumes, runs `nixos-install --system` against the prebuilt installed
-closure, sets the password, copies the flake source to `/etc/nixos`, and
-unmounts. No network is needed.
+device-mapper devices, and disks below 16 GiB. It selects the prebuilt system
+for the chosen host and encryption from a JSON map the wrapper carries, creates
+the partitions and subvolumes (formatting the LUKS2 container and opening it
+for the copy when encrypting), computes the selected closure's size and refuses
+a disk that cannot hold it plus a ten percent margin, runs `nixos-install
+--system` against that closure, sets the password, copies the flake source to
+`/etc/nixos`, and unmounts. No network is needed.
 
 Existing hosts use the same labels. Relabel root and ESP once before switching:
 
@@ -701,8 +722,8 @@ sudo nixos-rebuild switch --flake /etc/nixos#remembrance
 
 or use `nix run .#build-switch` from that checkout.
 
-The distro does not cover LUKS2, Secure Boot, persistence or vaults, public
-release hardening, a generic username, or the MeccanicOS extras.
+The distro does not cover Secure Boot, persistence or vaults, public release
+hardening, a generic username, or the MeccanicOS extras.
 
 ## Tests and checks
 

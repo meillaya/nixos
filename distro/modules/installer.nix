@@ -7,7 +7,7 @@
 }:
 let
   installer = pkgs.callPackage ../pkgs/distro-installer.nix {
-    installedSystem = config.distro.installer.installedSystem;
+    installedSystems = config.distro.installer.installedSystems;
     flakeSource = config.distro.installer.flakeSource;
     inherit (config.distro) labels;
     inherit (config.distro) liveUser;
@@ -24,10 +24,10 @@ in
 {
   options.distro.installer = {
     enable = lib.mkEnableOption "the live ISO installer";
-    installedSystem = lib.mkOption {
+    installedSystems = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Store path of the prebuilt installed system to copy.";
+      description = "JSON map host -> {plain,luks} store paths of the prebuilt systems to copy.";
     };
     flakeSource = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -39,8 +39,8 @@ in
   config = lib.mkIf config.distro.installer.enable {
     assertions = [
       {
-        assertion = config.distro.installer.installedSystem != null;
-        message = "the installer needs a prebuilt installed system";
+        assertion = config.distro.installer.installedSystems != null;
+        message = "the installer needs the prebuilt installed systems";
       }
       {
         assertion = config.distro.installer.flakeSource != null;
@@ -55,6 +55,7 @@ in
       config.system.build.nixos-generate-config
       pkgs.nixos-enter
       pkgs.btrfs-progs
+      pkgs.cryptsetup
       pkgs.dosfstools
       pkgs.util-linux
       pkgs.python3

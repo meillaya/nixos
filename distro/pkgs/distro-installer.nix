@@ -8,11 +8,12 @@
 , python3
 , util-linux
 , btrfs-progs
+, cryptsetup
 , dosfstools
 , coreutils
 , gnugrep
 , gawk
-, installedSystem
+, installedSystems
 , flakeSource
 , labels
 , liveUser
@@ -24,16 +25,18 @@ writeShellApplication {
     python3
     util-linux
     btrfs-progs
+    cryptsetup
     dosfstools
     coreutils
     gnugrep
     gawk
   ];
   text = ''
-    export NIXOS_INSTALLED_SYSTEM=${lib.escapeShellArg installedSystem}
+    export NIXOS_INSTALLED_SYSTEMS=${lib.escapeShellArg installedSystems}
     export NIXOS_FLAKE_SOURCE=${lib.escapeShellArg flakeSource}
     export NIXBOOT_LABEL=${lib.escapeShellArg labels.boot}
     export NIXROOT_LABEL=${lib.escapeShellArg labels.root}
+    export NIXCRYPT_LABEL=${lib.escapeShellArg labels.luks}
     export NIXOS_LIVE_USER=${lib.escapeShellArg liveUser}
     exec python3 -B ${../scripts/install.py} "$@"
   '';
