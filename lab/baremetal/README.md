@@ -1,8 +1,8 @@
 # Bare-metal OS lab
 
-A freestanding i386 kernel and a test harness that proves it booted. No
-bootloader to install: QEMU's built-in multiboot loader reads the ELF header,
-switches to 32-bit protected mode and jumps to `_start`.
+A freestanding i386 kernel with three boot paths and one test harness: QEMU's
+multiboot loader, a 512-byte real-mode MBR, and a two-stage MBR that reads the
+kernel from disk and enters 32-bit protected mode on its own.
 
 ```
 make            build/kernel.elf
@@ -13,6 +13,8 @@ make debug      wait for gdb on :1234
 make disasm     objdump the kernel
 make sector     build/boot.img, a 512-byte real-mode MBR
 make test-sector  boot the MBR, same serial and exit-code checks
+make pm         build/pm.img, MBR + flat kernel in protected mode
+make test-pm    boot it, assert both banners and the exit code
 ```
 
 Everything comes from the flake:
@@ -43,11 +45,14 @@ notices. A test that cannot fail is not a test.
 ```
 flake.nix    clang, lld, nasm, qemu, gdb, xorriso, mtools
 linker.ld    i386 ELF at 1 MiB, multiboot header first
+linker-pm.ld flat binary at 0x10000 for the protected-mode path
 src/boot.S   multiboot header, stack, jump to kmain
 src/boot-sector.asm  512-byte MBR, nasm, real mode at 0x7C00
+src/boot-pm.asm      MBR: int 13h disk read, GDT, protected mode, jump to 0x10000
+src/entry-pm.S       flat 32-bit entry for the protected-mode kernel
 src/io.h     inb/outb/outl
 src/kernel.c serial console, banner, isa-debug-exit
-Makefile     build, run, test, test-fail, debug, sector, test-sector
+Makefile     build, run, test, test-fail, debug, sector, test-sector, pm, test-pm
 ```
 
 ## Verified here
@@ -66,7 +71,15 @@ build/boot.img: DOS/MBR boot sector
 0001fe 55 aa
 qemu exit: 33
 PASS
+
+$ make pm test-pm
+build/pm.img: DOS/MBR boot sector
+qemu exit: 33
+PASS
 ```
+
+The protected-mode run logs both banners: the MBR reading the kernel and
+entering protected mode, then the C kernel on the other side of the GDT.
 
 `build/kernel.elf` is `ELF 32-bit LSB executable, Intel i386`, with
 `.multiboot` at `0x100000`, so QEMU's loader finds it in the first 8 KiB and
@@ -79,9 +92,9 @@ would rather not see them.
 
 ## Where to take it next
 
-- **Real mode to protected mode** (the `llm.asm` path): the MBR currently
-  prints and exits. Next is reading sectors with `int 13h`, setting up a GDT and
-  jumping to a protected-mode kernel. The harness stays the same.
+- **Higher half**: move the kernel to `0xFFFFFFFFC0000000`, build a page table
+  in the boot path, and set CR3 before the jump. The next real step after
+  protected mode, and the one that needs a linker script per boot path.
 - **UEFI**: build a PE/COFF application, install `OVMF` from nixpkgs, and add
   `-drive if=pflash,format=raw,readonly=on,file=${OVMF.fd}`.
 - **Rust or C++**: `--target=i386-none-elf` works the same; a `#![no_std]`

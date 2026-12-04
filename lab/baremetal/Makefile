@@ -7,6 +7,8 @@
 #   make debug      wait for gdb on :1234 before executing the first instruction
 #   make sector     build/boot.img, a 512-byte real-mode MBR
 #   make test-sector  boot the MBR, same serial and exit-code checks
+#   make pm         build/pm.img, MBR + flat kernel in protected mode
+#   make test-pm    boot it, assert both banners and the exit code
 
 CC     := clang
 LD     := ld.lld
@@ -21,6 +23,12 @@ LDFLAGS := -m elf_i386 -T linker.ld --no-undefined
 
 KERNEL := $(BUILD)/kernel.elf
 BOOTIMG := $(BUILD)/boot.img
+BOOTPM  := $(BUILD)/boot-pm.bin
+ENTRYPM := $(BUILD)/entry-pm.o
+KERPM   := $(BUILD)/kernel-pm.o
+KPMELF  := $(BUILD)/kernel-pm.elf
+KPMBIN  := $(BUILD)/kernel-pm.bin
+PMIMG   := $(BUILD)/pm.img
 
 # KVM when this user can open it, TCG otherwise. TCG is the path inside a
 # nested guest without --nested, and on machines without virtualization.
@@ -44,6 +52,47 @@ $(KERNEL): $(BUILD)/boot.o $(BUILD)/kernel.o linker.ld
 
 $(BOOTIMG): src/boot-sector.asm | $(BUILD)
 	$(NASM) -f bin $< -o $@
+
+# Two-stage path: MBR reads the flat kernel from the same disk, builds a GDT
+# and enters 32-bit protected mode. Same serial and exit-code verification.
+$(BOOTPM): src/boot-pm.asm | $(BUILD)
+	$(NASM) -f bin $< -o $@
+
+$(ENTRYPM): src/entry-pm.S | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -c $< -o $@
+
+$(KERPM): src/kernel.c src/io.h | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -c $< -o $@
+
+$(KPMELF): $(ENTRYPM) $(KERPM) linker-pm.ld
+	$(LD) -m elf_i386 -T linker-pm.ld --no-undefined -o $@ $(ENTRYPM) $(KERPM)
+
+$(KPMBIN): $(KPMELF)
+	llvm-objcopy -O binary $< $@
+
+$(PMIMG): $(BOOTPM) $(KPMBIN)
+	@truncate -s 1M $@
+	@dd if=$(BOOTPM) of=$@ conv=notrunc status=none
+	@dd if=$(KPMBIN) of=$@ bs=512 seek=1 conv=notrunc status=none
+
+pm: $(PMIMG)
+	@file $(PMIMG)
+	@ls -l $(PMIMG)
+
+test-pm: $(PMIMG)
+	@rm -f $(BUILD)/pm.log
+	@set +e; \
+	$(QEMU) $(QEMU_BASE) -serial file:$(BUILD)/pm.log \
+	  -drive format=raw,file=$(PMIMG),if=ide,index=0; \
+	code=$$?; set -e; \
+	echo "qemu exit: $$code"; \
+	grep -q "entering protected mode" $(BUILD)/pm.log \
+	  || { echo "FAIL: MBR banner missing from $(BUILD)/pm.log"; exit 1; }; \
+	grep -q "hello from bare metal" $(BUILD)/pm.log \
+	  || { echo "FAIL: kernel banner missing from $(BUILD)/pm.log"; exit 1; }; \
+	test "$$code" = "33" \
+	  || { echo "FAIL: exit $$code, want 33"; exit 1; }; \
+	echo "PASS"
 
 sector: $(BOOTIMG)
 	@file $(BOOTIMG)
@@ -102,4 +151,4 @@ disasm: $(KERNEL)
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all run test test-fail debug disasm sector test-sector clean
+.PHONY: all run test test-fail debug disasm sector test-sector pm test-pm clean
