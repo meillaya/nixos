@@ -40,6 +40,19 @@ in
         export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
         exec /usr/bin/steam "$@"
       '';
+
+      # opencode lives in ~/Documents/opencode-isolated, which holds the
+      # launcher and the VERSION file that launcher reads. A wrapper in a PATH
+      # directory makes `oc` work from any project directory.
+      ".local/bin/oc".source = pkgs.writeScript "oc" ''
+        #!/bin/sh
+        launcher="$HOME/Documents/opencode-isolated/oc"
+        if [ ! -x "$launcher" ]; then
+          printf 'oc: launcher not found at %s\n' "$launcher" >&2
+          exit 1
+        fi
+        exec "$launcher" "$@"
+      '';
     };
     sessionVariables = {
       BROWSER = "zen-beta";
