@@ -94,6 +94,10 @@ def ensure_input(ctx):
     if not flake.exists():
         raise ZixError("flake.nix not found at %s" % flake)
     text = flake.read_text()
+    if not nixedit.has_inputs_block(text):
+        # The repository pins elsewhere (this one uses .tack), so the index
+        # input is already declared where pins live.
+        return False
     if nixedit.has_input(text, MULTIVERSE_INPUT):
         return False
     new_text, _ = nixedit.add_input(

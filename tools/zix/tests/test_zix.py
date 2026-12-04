@@ -544,5 +544,57 @@ class GetTests(unittest.TestCase):
             self.assertIn("no zix.json", proc.stdout + proc.stderr)
 
 
+class InputBlockTests(unittest.TestCase):
+    """A repository that pins elsewhere must not crash the input verbs."""
+
+    def test_missing_inputs_block_is_detected(self):
+        from zixlib import nixedit
+        self.assertFalse(nixedit.has_inputs_block(
+            "{\n  outputs = { self }: { };\n}\n"))
+
+    def test_present_inputs_block_is_detected(self):
+        from zixlib import nixedit
+        self.assertTrue(nixedit.has_inputs_block(
+            '{\n  inputs = {\n    nixpkgs.url = "x";\n  };\n}\n'))
+
+
+class SandboxBackendTests(unittest.TestCase):
+    """The smolvm argv is pure, so these run offline without KVM."""
+
+    @staticmethod
+    def _argv(**overrides):
+        from zixlib.cmd_sandbox import smolvm_run_argv
+        kwargs = dict(
+            name="zix-repo", workspace="/w", workdir="/workspace",
+            image="alpine", cmds=[], user=None)
+        kwargs.update(overrides)
+        return smolvm_run_argv(**kwargs)
+
+    def test_mounts_the_workspace(self):
+        argv = self._argv()
+        self.assertEqual(argv[:2], ["machine", "run"])
+        self.assertIn("--net", argv)
+        index = argv.index("-v")
+        self.assertEqual(argv[index + 1], "/w:/workspace")
+
+    def test_ephemeral_without_a_command_is_interactive(self):
+        argv = self._argv()
+        self.assertIn("-i", argv)
+        self.assertIn("-t", argv)
+
+    def test_persistent_sandbox_is_branchable(self):
+        from zixlib.cmd_sandbox import smolvm_create_argv, smolvm_start_argv
+        create = smolvm_create_argv(
+            name="zix-repo", workspace="/w", workdir="/workspace",
+            image="alpine", user=None)
+        self.assertEqual(create[:2], ["machine", "create"])
+        self.assertEqual(create[create.index("--name") + 1], "zix-repo")
+        self.assertIn("--branchable", smolvm_start_argv("zix-repo"))
+
+    def test_user_is_passed_through(self):
+        argv = self._argv(user="1000:1000")
+        self.assertEqual(argv[argv.index("--user") + 1], "1000:1000")
+
+
 if __name__ == "__main__":
     unittest.main()

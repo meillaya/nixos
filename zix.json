@@ -73,6 +73,7 @@
         ]
       ]
     },
+    "backend": "container",
     "image": "docker.io/fmzakari/omnibin:latest",
     "name_prefix": "zix-",
     "run_args": [
@@ -82,6 +83,7 @@
       "SYS_ADMIN"
     ],
     "runtime": "auto",
+    "smolvm_image": "docker.io/library/alpine:latest",
     "workdir": "/workspace"
   },
   "search": {
@@ -194,6 +196,15 @@
         "--"
       ],
       "flake": "github:fzakaria/rewindvm"
+    },
+    "smolvm": {
+      "command": [
+        "nix",
+        "run",
+        "github:smol-machines/smolvm",
+        "--"
+      ],
+      "flake": "github:smol-machines/smolvm"
     },
     "wrap_buddy": {
       "command": [

@@ -50,7 +50,7 @@ rolled back if anything fails. All mutations support `--dry-run`.
 | flakes      | `flakes list [--match S]`, `flakes run NAME [--attr A] [--pinned]` (omniflake) |
 | inputs      | `input ls`, `input add NAME --url URL [--follows p=n]`, `input remove NAME` |
 | follows     | `follows check` (exit 1 when the lock is not deduped), `follows fix` (in-place, backed up) |
-| sandboxes   | `sandbox run [--agent claude] [--image I] [-- CMD]`, `sandbox ls`, `sandbox exec [NAME]`, `sandbox rm [NAME|--all]` |
+| sandboxes   | `sandbox run [--backend container\|smolvm] [--agent claude] [--image I] [-- CMD]`, `sandbox ls`, `sandbox exec [NAME]`, `sandbox rm [NAME\|--all]`, `sandbox branch SRC`, `sandbox checkpoint [NAME]`, `sandbox resume FILE` (the last three are smolvm only) |
 | VMs         | `vm ...` - verbatim passthrough to rewindvm (`vm check`, `vm run`, `vm replay`, ...) |
 | other tools | `bin ...` (omnibin), `wrap ...` (wrap-buddy), `grail ...` |
 | repo glue   | `doctor`, `check [--full]`, `switch [HOST]`, `update` |
@@ -160,6 +160,7 @@ them, e.g. `github:fzakaria/omnibin/<rev>`):
 | omniflake | `flakes list` / `flakes run` - run any indexed flake, no input needed |
 | nix-auto-follow | `follows check` / `follows fix` |
 | rewindvm | `vm ...` - deterministic disposable VMs (`/dev/kvm` required) |
+| smolvm | `sandbox --backend smolvm` - microVM sandboxes with `branch`, `checkpoint` and `resume` (`/dev/kvm` required) |
 | omnibin | `bin ...` - interactive shell or one-off command with every binary ever shipped |
 | wrap-buddy | `wrap ...` - patch a stubborn prebuilt ELF for NixOS |
 | grail | `grail solve '...'` - version-range queries |

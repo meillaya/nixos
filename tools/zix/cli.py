@@ -47,6 +47,7 @@ examples:
   zix search ripgrep                     search nixpkgs (stable and unstable)
   zix flakes list sops                   search the omniflake index
   zix sandbox run --agent claude         disposable agent sandbox (omnibin image)
+  zix sandbox run --backend smolvm       branchable microVM with the repo mounted
   zix follows check                      dedupe audit via nix-auto-follow
   zix check                              run the repo's check suite
   zix switch [HOST]                      apply (default host comes from zix.json)
@@ -217,25 +218,51 @@ def build_parser():
     vm = sub.add_parser("vm", help="rewindvm: deterministic disposable VMs (passthrough)")
     vm.add_argument("args", nargs=argparse.REMAINDER)
 
-    sandbox = sub.add_parser("sandbox", help="disposable container sandboxes")
+    sandbox = sub.add_parser(
+        "sandbox", help="disposable sandboxes (container or smolvm microVM)")
     sandbox_sub = sandbox.add_subparsers(dest="sandbox_cmd", metavar="SUBCOMMAND")
+    backend_help = "container (podman/docker) or smolvm (KVM microVM)"
     sandbox_run = sandbox_sub.add_parser("run", help="start a sandbox")
+    sandbox_run.add_argument("--backend", choices=("auto", "container", "smolvm"),
+                             help=backend_help)
     sandbox_run.add_argument("--image")
     sandbox_run.add_argument("--name")
     sandbox_run.add_argument("--workspace", help="directory to mount (default: cwd)")
     sandbox_run.add_argument("--agent", help="mount an agent's config dirs")
     sandbox_run.add_argument("--detach", action="store_true")
     sandbox_run.add_argument("--keep", action="store_true",
-                             help="keep the container after exit")
+                             help="keep the sandbox after exit")
+    sandbox_run.add_argument("--user",
+                             help="smolvm: run as UID[:GID] instead of root")
     sandbox_run.add_argument("cmds", nargs=argparse.REMAINDER, metavar="CMD")
     sandbox_ls = sandbox_sub.add_parser("ls", help="list sandboxes")
+    sandbox_ls.add_argument("--backend", choices=("auto", "container", "smolvm"),
+                            help=backend_help)
     sandbox_ls.add_argument("-a", "--all", action="store_true")
     sandbox_exec = sandbox_sub.add_parser("exec", help="exec into a sandbox")
     sandbox_exec.add_argument("name", nargs="?")
+    sandbox_exec.add_argument("--backend", choices=("auto", "container", "smolvm"),
+                              help=backend_help)
     sandbox_exec.add_argument("cmds", nargs=argparse.REMAINDER, metavar="CMD")
     sandbox_rm = sandbox_sub.add_parser("rm", help="remove a sandbox")
     sandbox_rm.add_argument("name", nargs="?")
+    sandbox_rm.add_argument("--backend", choices=("auto", "container", "smolvm"),
+                            help=backend_help)
     sandbox_rm.add_argument("--all", action="store_true")
+    sandbox_branch = sandbox_sub.add_parser(
+        "branch", help="smolvm: fork a running sandbox into a copy")
+    sandbox_branch.add_argument("source")
+    sandbox_branch.add_argument("--name", help="name for the child")
+    sandbox_checkpoint = sandbox_sub.add_parser(
+        "checkpoint", help="smolvm: save a running sandbox, RAM included")
+    sandbox_checkpoint.add_argument("name", nargs="?")
+    sandbox_checkpoint.add_argument("-o", "--output", help="path ending in .checkpoint")
+    sandbox_resume = sandbox_sub.add_parser(
+        "resume", help="smolvm: start a machine from a checkpoint")
+    sandbox_resume.add_argument("checkpoint")
+    sandbox_resume.add_argument("--name", help="name for the resumed machine")
+    sandbox_resume.add_argument("--workspace",
+                                help="directory to mount (default: cwd)")
 
     inp = sub.add_parser("input", help="manage flake inputs")
     inp_sub = inp.add_subparsers(dest="input_cmd", metavar="{ls,add,remove}")
@@ -289,6 +316,9 @@ HANDLERS = {
     "sandbox.ls": cmd_sandbox.cmd_ls,
     "sandbox.exec": cmd_sandbox.cmd_exec,
     "sandbox.rm": cmd_sandbox.cmd_rm,
+    "sandbox.branch": cmd_sandbox.cmd_branch,
+    "sandbox.checkpoint": cmd_sandbox.cmd_checkpoint,
+    "sandbox.resume": cmd_sandbox.cmd_resume,
     "vm": cmd_vm.cmd_vm,
 }
 

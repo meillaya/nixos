@@ -166,7 +166,9 @@ def _add_pin(ctx, managed, name, version, target, args):
 
     if ctx.dry_run:
         ctx.ui.note("[dry-run] pin plan for %s@%s:" % (name, version))
-        if not nixedit.has_input(flake.read_text(), pins.MULTIVERSE_INPUT):
+        if (nixedit.has_inputs_block(flake.read_text())
+                and not nixedit.has_input(flake.read_text(),
+                                          pins.MULTIVERSE_INPUT)):
             ctx.ui.say("  - add flake input %s = %s" % (
                 pins.MULTIVERSE_INPUT, pins.MULTIVERSE_URL))
         if not declared:
@@ -327,6 +329,7 @@ def cmd_list(ctx, args):
                        % (name, info["version"], info.get("added", "?")))
         flake = ctx.cfg.path("flake.nix")
         if (flake.exists()
+                and nixedit.has_inputs_block(flake.read_text())
                 and not nixedit.has_input(flake.read_text(),
                                           pins.MULTIVERSE_INPUT)):
             ctx.ui.warn("pins exist but the multiverse input is missing from "

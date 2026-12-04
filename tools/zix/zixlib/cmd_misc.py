@@ -60,6 +60,8 @@ def cmd_doctor(ctx, args):
         if not flake.exists():
             return "fail", "flake.nix missing"
         text = flake.read_text()
+        if not nixedit.has_inputs_block(text):
+            return "ok", "no flake inputs; pins live in the repository's pin file"
         present = nixedit.has_input(text, pins.MULTIVERSE_INPUT)
         pins_count = len(json.loads(ctx.cfg.pins_file.read_text())) \
             if ctx.cfg.pins_file.exists() else 0
@@ -298,6 +300,10 @@ def cmd_wrap(ctx, args):
 def cmd_input_ls(ctx, args):
     flake = ctx.cfg.path("flake.nix")
     text = flake.read_text()
+    if not nixedit.has_inputs_block(text):
+        ctx.ui.say("no flake inputs in flake.nix "
+                   "(this repository pins elsewhere)")
+        return 0
     for name in nixedit.input_names(text):
         ctx.ui.say("  %-18s %s" % (name, nixedit.input_url(text, name) or ""))
     return 0
@@ -307,6 +313,9 @@ def cmd_input_add(ctx, args):
     flake = ctx.cfg.path("flake.nix")
     lock = ctx.cfg.path("flake.lock")
     text = flake.read_text()
+    if not nixedit.has_inputs_block(text):
+        raise ZixError("flake.nix has no inputs block; "
+                       "this repository pins elsewhere")
     if nixedit.has_input(text, args.name):
         ctx.ui.ok("input %s is already present" % args.name)
         return 0
@@ -337,6 +346,9 @@ def cmd_input_remove(ctx, args):
     flake = ctx.cfg.path("flake.nix")
     lock = ctx.cfg.path("flake.lock")
     text = flake.read_text()
+    if not nixedit.has_inputs_block(text):
+        raise ZixError("flake.nix has no inputs block; "
+                       "this repository pins elsewhere")
     if not nixedit.has_input(text, args.name):
         ctx.ui.ok("input %s is not present" % args.name)
         return 0

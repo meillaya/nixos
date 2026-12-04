@@ -98,6 +98,15 @@ def inputs_block(text):
     raise ZixError("could not find the end of the inputs block in flake.nix")
 
 
+def has_inputs_block(text):
+    """True when flake.nix declares a top-level ``inputs`` attrset.
+
+    A repository can pin elsewhere (this one keeps its pins in .tack), and the
+    input verbs must report that instead of raising a parse error.
+    """
+    return re.search(r"^\s*inputs\s*=\s*\{\s*$", text, re.MULTILINE) is not None
+
+
 def input_names(text):
     lines, start, end = inputs_block(text)
     seen = []
@@ -109,6 +118,8 @@ def input_names(text):
 
 
 def has_input(text, name):
+    if not has_inputs_block(text):
+        return False
     return name in input_names(text)
 
 
