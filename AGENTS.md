@@ -38,6 +38,7 @@ nixos/
 │   ├── pkgs/            # installer and Zenity GUI wrappers
 │   ├── scripts/         # install.py, install-gui.sh
 │   └── tests/           # config-eval, installer-disk-vm, installer-installs-and-boots
+├── lab/baremetal/       # SEPARATE flake: freestanding i386 kernel and MBR
 ├── apps/<system>/       # committed build/switch/clean scripts
 ├── tests/               # architecture, boundaries, config-eval, script args
 ├── pkgs/                # repo-local derivations (helium, omniwm, ...)
@@ -71,6 +72,7 @@ profile record.
 | Add a capability | `modules/aspects/<kebab-name>.nix` | select it from a role/platform |
 | Change the personal chain | `modules/aspects/{linux,darwin,workstation-*}.nix` | inward-only |
 | Change the distro | `distro/` | separate flake; extends `remembrance` and `antagony` |
+| Change the bare-metal lab | `lab/baremetal/` | separate flake; `nix develop ./lab/baremetal` |
 | Change the standalone system layer | `modules/standalone-linux/system.nix` | system-manager owns `/etc`, units, users, wrappers |
 | Add a CachyOS package or change fish removal | `modules/standalone-linux/cachyos.nix` | pacman bootstrap unit |
 | Change the SDDM theme | `modules/standalone-linux/cachyos.nix`, `pkgs/thyx.nix` | pinned v1.1.0; Blush preset |
