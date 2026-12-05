@@ -9,6 +9,8 @@
 #   make test-sector  boot the MBR, same serial and exit-code checks
 #   make pm         build/pm.img, MBR + flat kernel in protected mode
 #   make test-pm    boot it, assert both banners and the exit code
+#   make hh         build/hh.img, paging and a kernel above 3 GiB
+#   make test-hh    boot it, assert both banners and the exit code
 
 CC     := clang
 LD     := ld.lld
@@ -29,6 +31,10 @@ KERPM   := $(BUILD)/kernel-pm.o
 KPMELF  := $(BUILD)/kernel-pm.elf
 KPMBIN  := $(BUILD)/kernel-pm.bin
 PMIMG   := $(BUILD)/pm.img
+BOOTHH  := $(BUILD)/boot-hh.bin
+STAGE2  := $(BUILD)/stage2-hh.bin
+KHH     := $(BUILD)/kernel-hh.bin
+HHIMG   := $(BUILD)/hh.img
 
 # KVM when this user can open it, TCG otherwise. TCG is the path inside a
 # nested guest without --nested, and on machines without virtualization.
@@ -94,6 +100,55 @@ test-pm: $(PMIMG)
 	  || { echo "FAIL: exit $$code, want 33"; exit 1; }; \
 	echo "PASS"
 
+# Higher half: stage2 writes a page directory, enables PSE and paging, then
+# jumps to the kernel's link address at 0xC0010000 while the bytes stay loaded
+# at physical 0x10000.
+$(BOOTHH): src/boot-hh.asm | $(BUILD)
+	$(NASM) -f bin $< -o $@
+
+$(BUILD)/stage2-hh.o: src/stage2-hh.S | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -c $< -o $@
+
+$(STAGE2): $(BUILD)/stage2-hh.o linker-stage2.ld
+	$(LD) -m elf_i386 -T linker-stage2.ld --no-undefined \
+	  -o $(BUILD)/stage2-hh.elf $(BUILD)/stage2-hh.o
+	llvm-objcopy -O binary $(BUILD)/stage2-hh.elf $@
+
+$(BUILD)/entry-hh.o: src/entry-hh.S | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -c $< -o $@
+
+$(BUILD)/kernel-hh.o: src/kernel.c src/io.h | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -c $< -o $@
+
+$(KHH): $(BUILD)/entry-hh.o $(BUILD)/kernel-hh.o linker-hh.ld
+	$(LD) -m elf_i386 -T linker-hh.ld --no-undefined \
+	  -o $(BUILD)/kernel-hh.elf $(BUILD)/entry-hh.o $(BUILD)/kernel-hh.o
+	llvm-objcopy -O binary $(BUILD)/kernel-hh.elf $@
+
+$(HHIMG): $(BOOTHH) $(STAGE2) $(KHH)
+	@truncate -s 1M $@
+	@dd if=$(BOOTHH) of=$@ conv=notrunc status=none
+	@dd if=$(STAGE2) of=$@ bs=512 seek=1 conv=notrunc status=none
+	@dd if=$(KHH) of=$@ bs=512 seek=9 conv=notrunc status=none
+
+hh: $(HHIMG)
+	@file $(HHIMG)
+
+test-hh: $(HHIMG)
+	@rm -f $(BUILD)/hh.log
+	@set +e; \
+	$(QEMU) $(QEMU_BASE) -serial file:$(BUILD)/hh.log \
+	  -drive format=raw,file=$(HHIMG),if=ide,index=0; \
+	code=$$?; set -e; \
+	echo "qemu exit: $$code"; \
+	grep -q "entering protected mode" $(BUILD)/hh.log \
+	  || { echo "FAIL: MBR banner missing from $(BUILD)/hh.log"; exit 1; }; \
+	grep -q "hello from bare metal" $(BUILD)/hh.log \
+	  || { echo "FAIL: kernel banner missing from $(BUILD)/hh.log"; exit 1; }; \
+	test "$$code" = "33" \
+	  || { echo "FAIL: exit $$code, want 33"; exit 1; }; \
+	echo "PASS"
+
 sector: $(BOOTIMG)
 	@file $(BOOTIMG)
 	@od -A x -t x1 -j 510 -N 2 $(BOOTIMG)
@@ -151,4 +206,4 @@ disasm: $(KERNEL)
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all run test test-fail debug disasm sector test-sector pm test-pm clean
+.PHONY: all run test test-fail debug disasm sector test-sector pm test-pm hh test-hh clean

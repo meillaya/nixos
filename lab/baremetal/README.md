@@ -1,8 +1,9 @@
 # Bare-metal OS lab
 
-A freestanding i386 kernel with three boot paths and one test harness: QEMU's
-multiboot loader, a 512-byte real-mode MBR, and a two-stage MBR that reads the
-kernel from disk and enters 32-bit protected mode on its own.
+A freestanding i386 kernel with four boot paths and one test harness: QEMU's
+multiboot loader, a 512-byte real-mode MBR, a two-stage MBR that enters 32-bit
+protected mode on its own, and a higher-half kernel that builds page tables and
+runs above 3 GiB.
 
 ```
 make            build/kernel.elf
@@ -15,6 +16,8 @@ make sector     build/boot.img, a 512-byte real-mode MBR
 make test-sector  boot the MBR, same serial and exit-code checks
 make pm         build/pm.img, MBR + flat kernel in protected mode
 make test-pm    boot it, assert both banners and the exit code
+make hh         build/hh.img, paging and a kernel above 3 GiB
+make test-hh    boot it, assert both banners and the exit code
 ```
 
 Everything comes from the flake:
@@ -46,13 +49,18 @@ notices. A test that cannot fail is not a test.
 flake.nix    clang, lld, nasm, qemu, gdb, xorriso, mtools
 linker.ld    i386 ELF at 1 MiB, multiboot header first
 linker-pm.ld flat binary at 0x10000 for the protected-mode path
+linker-stage2.ld  paging stub at 0x8000
+linker-hh.ld flat binary at 0xC0010000, the higher-half kernel
 src/boot.S   multiboot header, stack, jump to kmain
 src/boot-sector.asm  512-byte MBR, nasm, real mode at 0x7C00
 src/boot-pm.asm      MBR: int 13h disk read, GDT, protected mode, jump to 0x10000
 src/entry-pm.S       flat 32-bit entry for the protected-mode kernel
+src/boot-hh.asm      MBR: loads stage2 at 0x8000 and the kernel at 0x10000
+src/stage2-hh.S      page directory, PSE, paging, jump to 0xC0010000
+src/entry-hh.S       higher-half entry, stack, call kmain
 src/io.h     inb/outb/outl
 src/kernel.c serial console, banner, isa-debug-exit
-Makefile     build, run, test, test-fail, debug, sector, test-sector, pm, test-pm
+Makefile     build, run, test, test-fail, debug, sector, test-sector, pm, test-pm, hh, test-hh
 ```
 
 ## Verified here
@@ -76,10 +84,24 @@ $ make pm test-pm
 build/pm.img: DOS/MBR boot sector
 qemu exit: 33
 PASS
+
+$ make hh test-hh
+build/hh.img: DOS/MBR boot sector
+qemu exit: 33
+PASS
 ```
 
 The protected-mode run logs both banners: the MBR reading the kernel and
 entering protected mode, then the C kernel on the other side of the GDT.
+
+`build/kernel-hh.elf` keeps its symbols above 3 GiB, so a passing run also
+proves the mapping:
+
+```
+$ llvm-nm build/kernel-hh.elf | grep -E '(_start|kmain)$'
+c0010000 T _start
+c0010020 T kmain
+```
 
 `build/kernel.elf` is `ELF 32-bit LSB executable, Intel i386`, with
 `.multiboot` at `0x100000`, so QEMU's loader finds it in the first 8 KiB and
@@ -92,9 +114,9 @@ would rather not see them.
 
 ## Where to take it next
 
-- **Higher half**: move the kernel to `0xFFFFFFFFC0000000`, build a page table
-  in the boot path, and set CR3 before the jump. The next real step after
-  protected mode, and the one that needs a linker script per boot path.
+- **Interrupts**: load an IDT, remap the PIC (or use the APIC), and take a
+  timer interrupt. The first rung where a bug hangs silently instead of
+  triple-faulting, so add a serial line from the handler before anything else.
 - **UEFI**: build a PE/COFF application, install `OVMF` from nixpkgs, and add
   `-drive if=pflash,format=raw,readonly=on,file=${OVMF.fd}`.
 - **Rust or C++**: `--target=i386-none-elf` works the same; a `#![no_std]`
