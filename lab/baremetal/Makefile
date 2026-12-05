@@ -35,6 +35,21 @@ BOOTHH  := $(BUILD)/boot-hh.bin
 STAGE2  := $(BUILD)/stage2-hh.bin
 KHH     := $(BUILD)/kernel-hh.bin
 HHIMG   := $(BUILD)/hh.img
+KINT    := $(BUILD)/kernel-int.o
+INTELF  := $(BUILD)/kernel-int.elf
+INTBIN  := $(BUILD)/kernel-int.bin
+INTIMG  := $(BUILD)/int.img
+
+QEMU64    := qemu-system-x86_64
+UEFI_OBJ  := $(BUILD)/uefi.obj
+UEFI_EFI  := $(BUILD)/BOOTX64.EFI
+UEFI_ESP  := $(BUILD)/esp
+OVMF_CODE ?=
+OVMF_VARS ?=
+
+RUSTC    ?= rustc
+RUST_EFI := $(BUILD)/BOOTX64-RUST.EFI
+RUST_ESP := $(BUILD)/esp-rust
 
 # KVM when this user can open it, TCG otherwise. TCG is the path inside a
 # nested guest without --nested, and on machines without virtualization.
@@ -50,11 +65,14 @@ $(BUILD):
 $(BUILD)/boot.o: src/boot.S | $(BUILD)
 	$(CC) $(TARGET_CFLAGS) -c $< -o $@
 
-$(BUILD)/kernel.o: src/kernel.c src/io.h | $(BUILD)
+$(BUILD)/kernel.o: src/kernel.c src/io.h src/serial.h | $(BUILD)
 	$(CC) $(TARGET_CFLAGS) -c $< -o $@
 
-$(KERNEL): $(BUILD)/boot.o $(BUILD)/kernel.o linker.ld
-	$(LD) $(LDFLAGS) -o $@ $(BUILD)/boot.o $(BUILD)/kernel.o
+$(BUILD)/serial.o: src/serial.c src/serial.h src/io.h | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -c $< -o $@
+
+$(KERNEL): $(BUILD)/boot.o $(BUILD)/kernel.o $(BUILD)/serial.o linker.ld
+	$(LD) $(LDFLAGS) -o $@ $(BUILD)/boot.o $(BUILD)/kernel.o $(BUILD)/serial.o
 
 $(BOOTIMG): src/boot-sector.asm | $(BUILD)
 	$(NASM) -f bin $< -o $@
@@ -67,11 +85,11 @@ $(BOOTPM): src/boot-pm.asm | $(BUILD)
 $(ENTRYPM): src/entry-pm.S | $(BUILD)
 	$(CC) $(TARGET_CFLAGS) -c $< -o $@
 
-$(KERPM): src/kernel.c src/io.h | $(BUILD)
+$(KERPM): src/kernel.c src/io.h src/serial.h | $(BUILD)
 	$(CC) $(TARGET_CFLAGS) -c $< -o $@
 
-$(KPMELF): $(ENTRYPM) $(KERPM) linker-pm.ld
-	$(LD) -m elf_i386 -T linker-pm.ld --no-undefined -o $@ $(ENTRYPM) $(KERPM)
+$(KPMELF): $(ENTRYPM) $(KERPM) $(BUILD)/serial.o linker-pm.ld
+	$(LD) -m elf_i386 -T linker-pm.ld --no-undefined -o $@ $(ENTRYPM) $(KERPM) $(BUILD)/serial.o
 
 $(KPMBIN): $(KPMELF)
 	llvm-objcopy -O binary $< $@
@@ -117,12 +135,12 @@ $(STAGE2): $(BUILD)/stage2-hh.o linker-stage2.ld
 $(BUILD)/entry-hh.o: src/entry-hh.S | $(BUILD)
 	$(CC) $(TARGET_CFLAGS) -c $< -o $@
 
-$(BUILD)/kernel-hh.o: src/kernel.c src/io.h | $(BUILD)
+$(BUILD)/kernel-hh.o: src/kernel.c src/io.h src/serial.h | $(BUILD)
 	$(CC) $(TARGET_CFLAGS) -c $< -o $@
 
-$(KHH): $(BUILD)/entry-hh.o $(BUILD)/kernel-hh.o linker-hh.ld
+$(KHH): $(BUILD)/entry-hh.o $(BUILD)/kernel-hh.o $(BUILD)/serial.o linker-hh.ld
 	$(LD) -m elf_i386 -T linker-hh.ld --no-undefined \
-	  -o $(BUILD)/kernel-hh.elf $(BUILD)/entry-hh.o $(BUILD)/kernel-hh.o
+	  -o $(BUILD)/kernel-hh.elf $(BUILD)/entry-hh.o $(BUILD)/kernel-hh.o $(BUILD)/serial.o
 	llvm-objcopy -O binary $(BUILD)/kernel-hh.elf $@
 
 $(HHIMG): $(BOOTHH) $(STAGE2) $(KHH)
@@ -200,10 +218,125 @@ test-sector: $(BOOTIMG)
 	  || { echo "FAIL: exit $$code, want 33"; exit 1; }; \
 	echo "PASS"
 
+# Interrupts: IDT, remapped PIC, PIT at 100 Hz. The demo waits for three
+# ticks and exits 33, so a missed interrupt hangs rather than passing.
+$(KINT): src/kernel.c src/io.h src/serial.h src/interrupts.h | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -DWITH_INTERRUPTS -c $< -o $@
+
+$(BUILD)/interrupts.o: src/interrupts.c src/interrupts.h src/io.h src/serial.h | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -c $< -o $@
+
+$(BUILD)/isr.o: src/isr.S | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -c $< -o $@
+
+$(INTELF): $(ENTRYPM) $(KINT) $(BUILD)/serial.o $(BUILD)/interrupts.o $(BUILD)/isr.o linker-pm.ld
+	$(LD) -m elf_i386 -T linker-pm.ld --no-undefined -o $@ \
+	  $(ENTRYPM) $(KINT) $(BUILD)/serial.o $(BUILD)/interrupts.o $(BUILD)/isr.o
+
+$(INTBIN): $(INTELF)
+	llvm-objcopy -O binary $< $@
+
+$(INTIMG): $(BOOTPM) $(INTBIN)
+	@truncate -s 1M $@
+	@dd if=$(BOOTPM) of=$@ conv=notrunc status=none
+	@dd if=$(INTBIN) of=$@ bs=512 seek=1 conv=notrunc status=none
+
+int: $(INTIMG)
+	@file $(INTIMG)
+
+test-int: $(INTIMG)
+	@rm -f $(BUILD)/int.log
+	@set +e; \
+	$(QEMU) $(QEMU_BASE) -serial file:$(BUILD)/int.log \
+	  -drive format=raw,file=$(INTIMG),if=ide,index=0; \
+	code=$$?; set -e; \
+	echo "qemu exit: $$code"; \
+	grep -q "timer tick 1" $(BUILD)/int.log \
+	  || { echo "FAIL: no first tick in $(BUILD)/int.log"; exit 1; }; \
+	grep -q "three ticks, exiting" $(BUILD)/int.log \
+	  || { echo "FAIL: demo did not finish"; exit 1; }; \
+	test "$$code" = "33" \
+	  || { echo "FAIL: exit $$code, want 33"; exit 1; }; \
+	echo "PASS"
+
+# UEFI: a PE/COFF app on a FAT ESP, booted by OVMF instead of the BIOS. The
+# firmware path is different, the verification is identical.
+$(UEFI_OBJ): src/uefi.c | $(BUILD)
+	$(CC) --target=x86_64-unknown-windows -ffreestanding -fno-stack-protector \
+	  -mno-red-zone -O2 -Wall -Wextra -c $< -o $@
+
+$(UEFI_EFI): $(UEFI_OBJ)
+	lld-link /subsystem:efi_application /entry:efi_main /nodefaultlib /out:$@ $<
+
+$(UEFI_ESP)/EFI/BOOT/BOOTX64.EFI: $(UEFI_EFI)
+	@mkdir -p $(dir $@)
+	@cp $< $@
+
+uefi: $(UEFI_ESP)/EFI/BOOT/BOOTX64.EFI
+	@file $(UEFI_EFI)
+	@find $(UEFI_ESP) -type f
+
+test-uefi: $(UEFI_ESP)/EFI/BOOT/BOOTX64.EFI
+	@test -n "$(OVMF_CODE)" -a -f "$(OVMF_CODE)" \
+	  || { echo "FAIL: OVMF_CODE is unset; run inside nix develop"; exit 1; }
+	@rm -f $(BUILD)/OVMF_VARS.fd
+	@cp $(OVMF_VARS) $(BUILD)/OVMF_VARS.fd
+	@chmod u+w $(BUILD)/OVMF_VARS.fd
+	@rm -f $(BUILD)/uefi.log
+	@set +e; \
+	$(QEMU64) $(QEMU_ACCEL) -machine q35 -m 256M -display none -monitor none \
+	  -no-reboot -device isa-debug-exit,iobase=0x501,iosize=0x04 \
+	  -drive if=pflash,format=raw,readonly=on,file=$(OVMF_CODE) \
+	  -drive if=pflash,format=raw,file=$(BUILD)/OVMF_VARS.fd \
+	  -drive file=fat:rw:$(UEFI_ESP),media=disk \
+	  -serial file:$(BUILD)/uefi.log; \
+	code=$$?; set -e; \
+	echo "qemu exit: $$code"; \
+	grep -q "hello from UEFI" $(BUILD)/uefi.log \
+	  || { echo "FAIL: UEFI banner missing from $(BUILD)/uefi.log"; tail -20 $(BUILD)/uefi.log; exit 1; }; \
+	test "$$code" = "33" \
+	  || { echo "FAIL: exit $$code, want 33"; exit 1; }; \
+	echo "PASS"
+
+# The Rust port targets the same firmware interface: x86_64-unknown-uefi
+# produces PE/COFF, and core comes from the rust-std component for the target.
+$(RUST_EFI): src/uefi.rs | $(BUILD)
+	$(RUSTC) --target x86_64-unknown-uefi -C panic=abort -C opt-level=2 \
+	  --edition 2021 -o $@ $<
+
+$(RUST_ESP)/EFI/BOOT/BOOTX64.EFI: $(RUST_EFI)
+	@mkdir -p $(dir $@)
+	@cp $< $@
+
+rust: $(RUST_ESP)/EFI/BOOT/BOOTX64.EFI
+	@file $(RUST_EFI)
+
+test-rust: $(RUST_ESP)/EFI/BOOT/BOOTX64.EFI
+	@test -n "$(OVMF_CODE)" -a -f "$(OVMF_CODE)" \
+	  || { echo "FAIL: OVMF_CODE is unset; run inside nix develop"; exit 1; }
+	@rm -f $(BUILD)/OVMF_VARS.fd
+	@cp $(OVMF_VARS) $(BUILD)/OVMF_VARS.fd
+	@chmod u+w $(BUILD)/OVMF_VARS.fd
+	@rm -f $(BUILD)/rust.log
+	@set +e; \
+	$(QEMU64) $(QEMU_ACCEL) -machine q35 -m 256M -display none -monitor none \
+	  -no-reboot -device isa-debug-exit,iobase=0x501,iosize=0x04 \
+	  -drive if=pflash,format=raw,readonly=on,file=$(OVMF_CODE) \
+	  -drive if=pflash,format=raw,file=$(BUILD)/OVMF_VARS.fd \
+	  -drive file=fat:rw:$(RUST_ESP),media=disk \
+	  -serial file:$(BUILD)/rust.log; \
+	code=$$?; set -e; \
+	echo "qemu exit: $$code"; \
+	grep -q "hello from Rust under UEFI" $(BUILD)/rust.log \
+	  || { echo "FAIL: Rust banner missing from $(BUILD)/rust.log"; tail -20 $(BUILD)/rust.log; exit 1; }; \
+	test "$$code" = "33" \
+	  || { echo "FAIL: exit $$code, want 33"; exit 1; }; \
+	echo "PASS"
+
 disasm: $(KERNEL)
 	llvm-objdump -d $(KERNEL)
 
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all run test test-fail debug disasm sector test-sector pm test-pm hh test-hh clean
+.PHONY: all run test test-fail debug disasm sector test-sector pm test-pm hh test-hh int test-int uefi test-uefi rust test-rust clean
