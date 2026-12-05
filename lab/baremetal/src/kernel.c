@@ -14,11 +14,21 @@
  * exiting immediately.
  */
 
+#include <stddef.h>
+
 #include "io.h"
 #include "serial.h"
 
 #ifdef WITH_INTERRUPTS
 #include "interrupts.h"
+#endif
+
+#ifdef WITH_HEAP
+#include "heap.h"
+#endif
+
+#ifdef WITH_FAULTS
+#include "faults.h"
 #endif
 
 #ifndef EXIT_VALUE
@@ -35,6 +45,23 @@ void kmain(void)
 
 #ifdef WITH_INTERRUPTS
     interrupts_demo();
+#elif defined(WITH_FAULTS)
+    faults_demo();
+#elif defined(WITH_HEAP)
+    {
+        void *first = heap_alloc(64);
+        void *second = heap_alloc(4096);
+        void *third = heap_alloc(64);
+
+        if (first != NULL && second != NULL && third != NULL
+            && first != second && second != third) {
+            serial_puts("bmlab-heap: three allocations ok\n");
+            outl(DEBUG_EXIT_PORT, EXIT_VALUE);
+        } else {
+            serial_puts("bmlab-heap: allocation failed\n");
+            outl(DEBUG_EXIT_PORT, 32);
+        }
+    }
 #else
     serial_puts("bmlab: exiting through isa-debug-exit\n");
     outl(DEBUG_EXIT_PORT, EXIT_VALUE);

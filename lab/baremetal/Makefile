@@ -51,11 +51,42 @@ RUSTC    ?= rustc
 RUST_EFI := $(BUILD)/BOOTX64-RUST.EFI
 RUST_ESP := $(BUILD)/esp-rust
 
+KHEAP    := $(BUILD)/kernel-heap.o
+HEAPELF  := $(BUILD)/kernel-heap.elf
+HEAPBIN  := $(BUILD)/kernel-heap.bin
+HEAPIMG  := $(BUILD)/heap.img
+
+STAGE2L  := $(BUILD)/stage2-long.bin
+ENTRY64  := $(BUILD)/entry-long.o
+K64      := $(BUILD)/kernel64.o
+SER64    := $(BUILD)/serial64.o
+L64ELF   := $(BUILD)/kernel-long.elf
+L64BIN   := $(BUILD)/kernel-long.bin
+LONGIMG  := $(BUILD)/long.img
+
+KFAULT   := $(BUILD)/kernel-fault.o
+FAULTELF := $(BUILD)/kernel-fault.elf
+FAULTBIN := $(BUILD)/kernel-fault.bin
+FAULTIMG := $(BUILD)/fault.img
+
+UEFI_SVC_OBJ := $(BUILD)/uefi-svc.obj
+UEFI_SVC_EFI := $(BUILD)/BOOTX64-SVC.EFI
+UEFI_SVC_ESP := $(BUILD)/esp-svc
+
+CFLAGS64 := --target=x86_64-none-elf -ffreestanding -fno-builtin \
+            -fno-stack-protector -mno-red-zone -fno-pic -fno-pie -O2 \
+            -Wall -Wextra -std=c11 -Isrc
+
 # KVM when this user can open it, TCG otherwise. TCG is the path inside a
 # nested guest without --nested, and on machines without virtualization.
 QEMU_ACCEL := $(shell test -w /dev/kvm && echo "-accel kvm -cpu host")
 QEMU_BASE  := $(QEMU_ACCEL) -machine pc -m 128M -display none -monitor none \
               -no-reboot -device isa-debug-exit,iobase=0x501,iosize=0x04
+
+# The long-mode test needs a CPU that has long mode; qemu-system-i386's default
+# qemu32 does not, qemu-system-x86_64's qemu64 does.
+QEMU64_BASE := $(QEMU_ACCEL) -machine pc -m 128M -display none -monitor none \
+               -no-reboot -device isa-debug-exit,iobase=0x501,iosize=0x04
 
 all: $(KERNEL)
 
@@ -333,10 +364,168 @@ test-rust: $(RUST_ESP)/EFI/BOOT/BOOTX64.EFI
 	  || { echo "FAIL: exit $$code, want 33"; exit 1; }; \
 	echo "PASS"
 
+# Heap: a bump allocator over a static 1 MiB arena, three allocations, then
+# the same exit status. The first rung with a real interface to get wrong.
+$(KHEAP): src/kernel.c src/io.h src/serial.h src/heap.h | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -DWITH_HEAP -c $< -o $@
+
+$(BUILD)/heap.o: src/heap.c src/heap.h | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -c $< -o $@
+
+$(HEAPELF): $(ENTRYPM) $(KHEAP) $(BUILD)/serial.o $(BUILD)/heap.o linker-pm.ld
+	$(LD) -m elf_i386 -T linker-pm.ld --no-undefined -o $@ \
+	  $(ENTRYPM) $(KHEAP) $(BUILD)/serial.o $(BUILD)/heap.o
+
+$(HEAPBIN): $(HEAPELF)
+	llvm-objcopy -O binary $< $@
+
+$(HEAPIMG): $(BOOTPM) $(HEAPBIN)
+	@truncate -s 1M $@
+	@dd if=$(BOOTPM) of=$@ conv=notrunc status=none
+	@dd if=$(HEAPBIN) of=$@ bs=512 seek=1 conv=notrunc status=none
+
+heap: $(HEAPIMG)
+	@file $(HEAPIMG)
+
+test-heap: $(HEAPIMG)
+	@rm -f $(BUILD)/heap.log
+	@set +e; \
+	$(QEMU) $(QEMU_BASE) -serial file:$(BUILD)/heap.log \
+	  -drive format=raw,file=$(HEAPIMG),if=ide,index=0; \
+	code=$$?; set -e; \
+	echo "qemu exit: $$code"; \
+	grep -q "three allocations ok" $(BUILD)/heap.log \
+	  || { echo "FAIL: heap demo missing from $(BUILD)/heap.log"; exit 1; }; \
+	test "$$code" = "33" \
+	  || { echo "FAIL: exit $$code, want 33"; exit 1; }; \
+	echo "PASS"
+
+# Long mode: stage2 builds PML4/PDPT/PD with 2 MiB pages, sets PAE, LME and
+# paging, then far-jumps to 64-bit code and calls the kernel at 0x10000.
+$(STAGE2L): src/stage2-long.asm | $(BUILD)
+	$(NASM) -f bin $< -o $@
+
+$(ENTRY64): src/entry-long.S | $(BUILD)
+	$(CC) $(CFLAGS64) -c $< -o $@
+
+$(K64): src/kernel64.c src/io.h src/serial.h | $(BUILD)
+	$(CC) $(CFLAGS64) -c $< -o $@
+
+$(SER64): src/serial.c src/serial.h src/io.h | $(BUILD)
+	$(CC) $(CFLAGS64) -c $< -o $@
+
+$(L64ELF): $(ENTRY64) $(K64) $(SER64) linker-long.ld
+	$(LD) -m elf_x86_64 -T linker-long.ld --no-undefined -o $@ \
+	  $(ENTRY64) $(K64) $(SER64)
+
+$(L64BIN): $(L64ELF)
+	llvm-objcopy -O binary $< $@
+
+$(LONGIMG): $(BOOTHH) $(STAGE2L) $(L64BIN)
+	@truncate -s 1M $@
+	@dd if=$(BOOTHH) of=$@ conv=notrunc status=none
+	@dd if=$(STAGE2L) of=$@ bs=512 seek=1 conv=notrunc status=none
+	@dd if=$(L64BIN) of=$@ bs=512 seek=9 conv=notrunc status=none
+
+long: $(LONGIMG)
+	@file $(LONGIMG)
+
+test-long: $(LONGIMG)
+	@rm -f $(BUILD)/long.log
+	@set +e; \
+	$(QEMU64) $(QEMU64_BASE) -serial file:$(BUILD)/long.log \
+	  -drive format=raw,file=$(LONGIMG),if=ide,index=0; \
+	code=$$?; set -e; \
+	echo "qemu exit: $$code"; \
+	grep -q "hello from long mode" $(BUILD)/long.log \
+	  || { echo "FAIL: long-mode banner missing from $(BUILD)/long.log"; exit 1; }; \
+	test "$$code" = "33" \
+	  || { echo "FAIL: exit $$code, want 33"; exit 1; }; \
+	echo "PASS"
+
+# Exceptions: a full 32-gate IDT and a page fault taken on purpose. The handler
+# prints the vector, the error code and CR2, then exits 33.
+$(KFAULT): src/kernel.c src/io.h src/serial.h src/faults.h | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -DWITH_FAULTS -c $< -o $@
+
+$(BUILD)/faults.o: src/faults.c src/faults.h src/io.h src/serial.h | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -c $< -o $@
+
+$(BUILD)/isr-faults.o: src/isr-faults.S | $(BUILD)
+	$(CC) $(TARGET_CFLAGS) -c $< -o $@
+
+$(FAULTELF): $(BUILD)/entry-hh.o $(KFAULT) $(BUILD)/serial.o $(BUILD)/faults.o $(BUILD)/isr-faults.o linker-hh.ld
+	$(LD) -m elf_i386 -T linker-hh.ld --no-undefined -o $@ \
+	  $(BUILD)/entry-hh.o $(KFAULT) $(BUILD)/serial.o $(BUILD)/faults.o $(BUILD)/isr-faults.o
+
+$(FAULTBIN): $(FAULTELF)
+	llvm-objcopy -O binary $< $@
+
+$(FAULTIMG): $(BOOTHH) $(STAGE2) $(FAULTBIN)
+	@truncate -s 1M $@
+	@dd if=$(BOOTHH) of=$@ conv=notrunc status=none
+	@dd if=$(STAGE2) of=$@ bs=512 seek=1 conv=notrunc status=none
+	@dd if=$(FAULTBIN) of=$@ bs=512 seek=9 conv=notrunc status=none
+
+fault: $(FAULTIMG)
+	@file $(FAULTIMG)
+
+test-fault: $(FAULTIMG)
+	@rm -f $(BUILD)/fault.log
+	@set +e; \
+	$(QEMU) $(QEMU_BASE) -serial file:$(BUILD)/fault.log \
+	  -drive format=raw,file=$(FAULTIMG),if=ide,index=0; \
+	code=$$?; set -e; \
+	echo "qemu exit: $$code"; \
+	grep -q "page fault at 0xE0000000" $(BUILD)/fault.log \
+	  || { echo "FAIL: page fault not reported from $(BUILD)/fault.log"; exit 1; }; \
+	test "$$code" = "33" \
+	  || { echo "FAIL: exit $$code, want 33"; exit 1; }; \
+	echo "PASS"
+
+# UEFI boot services: the app takes the system table and prints through
+# ConOut->OutputString instead of raw port I/O.
+$(UEFI_SVC_OBJ): src/uefi-svc.c | $(BUILD)
+	$(CC) --target=x86_64-unknown-windows -ffreestanding -fno-stack-protector \
+	  -mno-red-zone -fshort-wchar -O2 -Wall -Wextra -c $< -o $@
+
+$(UEFI_SVC_EFI): $(UEFI_SVC_OBJ)
+	lld-link /subsystem:efi_application /entry:efi_main /nodefaultlib /out:$@ $<
+
+$(UEFI_SVC_ESP)/EFI/BOOT/BOOTX64.EFI: $(UEFI_SVC_EFI)
+	@mkdir -p $(dir $@)
+	@cp $< $@
+
+uefi-svc: $(UEFI_SVC_ESP)/EFI/BOOT/BOOTX64.EFI
+	@file $(UEFI_SVC_EFI)
+	@find $(UEFI_SVC_ESP) -type f
+
+test-uefi-svc: $(UEFI_SVC_ESP)/EFI/BOOT/BOOTX64.EFI
+	@test -n "$(OVMF_CODE)" -a -f "$(OVMF_CODE)" \
+	  || { echo "FAIL: OVMF_CODE is unset; run inside nix develop"; exit 1; }
+	@rm -f $(BUILD)/OVMF_VARS.fd
+	@cp $(OVMF_VARS) $(BUILD)/OVMF_VARS.fd
+	@chmod u+w $(BUILD)/OVMF_VARS.fd
+	@rm -f $(BUILD)/uefi-svc.log
+	@set +e; \
+	$(QEMU64) $(QEMU_ACCEL) -machine q35 -m 256M -display none -monitor none \
+	  -no-reboot -device isa-debug-exit,iobase=0x501,iosize=0x04 \
+	  -drive if=pflash,format=raw,readonly=on,file=$(OVMF_CODE) \
+	  -drive if=pflash,format=raw,file=$(BUILD)/OVMF_VARS.fd \
+	  -drive file=fat:rw:$(UEFI_SVC_ESP),media=disk \
+	  -serial file:$(BUILD)/uefi-svc.log; \
+	code=$$?; set -e; \
+	echo "qemu exit: $$code"; \
+	grep -q "ConOut through boot services" $(BUILD)/uefi-svc.log \
+	  || { echo "FAIL: ConOut output missing from $(BUILD)/uefi-svc.log"; tail -20 $(BUILD)/uefi-svc.log; exit 1; }; \
+	test "$$code" = "33" \
+	  || { echo "FAIL: exit $$code, want 33"; exit 1; }; \
+	echo "PASS"
+
 disasm: $(KERNEL)
 	llvm-objdump -d $(KERNEL)
 
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all run test test-fail debug disasm sector test-sector pm test-pm hh test-hh int test-int uefi test-uefi rust test-rust clean
+.PHONY: all run test test-fail debug disasm sector test-sector pm test-pm hh test-hh int test-int uefi test-uefi rust test-rust heap test-heap long test-long fault test-fault uefi-svc test-uefi-svc clean
