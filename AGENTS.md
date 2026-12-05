@@ -83,6 +83,7 @@ profile record.
 | Change game trainer launching | `pkgs/game-trainer.nix`, `pkgs/game-trainer.sh` | prefix detection, config, CE auto-attach |
 | Change Cheat Engine | `pkgs/cheat-engine.nix` | pinned Linux build |
 | Change the gaming health check | `pkgs/gaming-health.nix` | host Vulkan report |
+| Change the Rex CLI or personal server | `modules/aspects/rex.nix` | Home Manager module from the `rex` pin; server on Linux only |
 | Change session recovery | `modules/standalone-linux/cachyos.nix`, `system.nix` | autologin, coredump, journal |
 | Change the Nix update guard | `tools/gaming-update` | builds in a temporary copy |
 | Change storage labels | `modules/nixos/storage-labels.nix` | `NIXBOOT`, `NIXROOT`; `my.storage.labels.enable` |

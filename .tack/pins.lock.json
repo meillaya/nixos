@@ -13,6 +13,7 @@
     "nix-systems": "github:nix-systems/default",
     "nixpkgs": "github:nixos/nixpkgs/nixos-unstable",
     "noctalia": "github:noctalia-dev/noctalia/v5.7.0",
+    "rex": "https://pkgs.superlogical.com/rex/nix/stable.tar.gz",
     "sops-nix": "github:Mic92/sops-nix",
     "spicetify-nix": "github:Gerg-L/spicetify-nix",
     "system-manager": "github:numtide/system-manager",
@@ -126,6 +127,12 @@
     "narHash": "sha256-cYii5OGvs1KscSM72T1zr0BuTxSM6OyaRiGtIzCTwxs=",
     "lastModified": 1796736917,
     "public": true
+  },
+  "rex": {
+    "type": "tarball",
+    "url": "https://pkgs.superlogical.com/rex/nix/stable/1.0.1.tar.gz",
+    "narHash": "sha256-XsMHbwTwIsvGv53ffvOh1uXjt6u3FiDJWQxrCCQEXO0=",
+    "lastModified": 1796314905
   },
   "sops-nix": {
     "type": "github",

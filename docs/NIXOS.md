@@ -71,6 +71,7 @@ den.aspects.linux-platform.includes = [
   den.aspects.sops
   den.aspects.desktop-media
   den.aspects.x86-hardware
+  den.aspects.rex
 ];
 ```
 
@@ -284,7 +285,7 @@ directories as well, because nh calls `sudo` by name.
 ## The macOS host
 
 `entropy` composes `darwin-platform` (`shared-policy`, `darwin-base`,
-`nix-plist-manager`, `sops`, `darwin-home`) with `darwin-dock`.
+`nix-plist-manager`, `sops`, `darwin-home`, `rex`) with `darwin-dock`.
 
 - `modules/darwin/base.nix` sets the Nix settings (automatic store optimisation,
   free-space thresholds, the shared caches, weekly garbage collection), enables
@@ -627,6 +628,11 @@ through the manifest.
   `poppler-utils` for PDF thumbnails, `_7zz` for encrypted archives, and
   `xdg-terminal-exec` for terminal actions. NixOS enables gvfs for Trash and
   network locations.
+- Rex comes from the `rex` flake input through `modules/aspects/rex.nix`. The
+  prebuilt release binary installs on the NixOS workstations and the Mac with
+  its terminfo entry and the ssh guard that keeps `TERM=xterm-rex` off hosts
+  that lack the entry. The NixOS workstations run the personal server as a
+  systemd user unit; the Rex app owns the server on macOS.
 - `uv` is in the shared package list, so every host has it.
 - Calibre has a split: preferences such as save-to-disk templates and
   metadata-source behavior are managed files under `~/.config/calibre`, while

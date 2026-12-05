@@ -6,5 +6,6 @@
     den.aspects.nix-plist-manager
     den.aspects.sops
     den.aspects.darwin-home
+    den.aspects.rex
   ];
 }

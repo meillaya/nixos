@@ -73,6 +73,14 @@ assert
 assert nixos.home-manager.users.mei.programs.zen-browser.profiles.meillaya.settings."browser.tabs.allow_transparent_browser" == false;
 assert lib.hasInfix "Managed by Nix" nixos.home-manager.users.mei.programs.zen-browser.profiles.meillaya.userContent;
 assert nixos.home-manager.users.mei.home.file ? "/home/mei/.config/zen/8lze40dp.Default Profile/chrome/userContent.css";
+# Rex is a cross-platform CLI through the to-users providers, and its personal
+# server is a systemd user unit, so only the Linux side turns that unit on.
+assert nixos.home-manager.users.mei.programs.rex.enable;
+assert nixos.home-manager.users.mei.services.rex.enable;
+assert packageName nixos.home-manager.users.mei.programs.rex.package == "rex";
+assert entropy.home-manager.users.mei.programs.rex.enable;
+assert !entropy.home-manager.users.mei.services.rex.enable;
+assert !(massive.programs ? rex);
 # The NixOS hosts already provide the PAM helper wrapper that Nix-built
 # Noctalia expects. The standalone layer mirrors the same wrapper.
 assert nixos.security.wrappers.unix_chkpwd.setuid;
