@@ -2,11 +2,11 @@
 
 stdenvNoCC.mkDerivation {
   pname = "omniwm";
-  version = "0.7.5";
+  version = "0.9.0";
 
   src = fetchzip {
-    url = "https://github.com/OmniNull/OmniWM/releases/download/v0.7.5/OmniWM-v0.7.5.zip";
-    hash = "sha256-cAX/bRu75mxhf0AOk9SGtEs3T0j9Pessm3y5/xKSk2E=";
+    url = "https://github.com/OmniNull/OmniWM/releases/download/v0.9.0/OmniWM-v0.9.0.zip";
+    hash = "sha256-sRP0aV4n0nkiVwL2ZOi06S19Smd25iXH8lfQTGw3Sts=";
   };
 
   dontBuild = true;
