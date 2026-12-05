@@ -8,10 +8,8 @@ let
   unfreeNames = [
     "android-studio"
     "google-chrome"
-    "intellij-idea"
     "obsidian"
     "postman"
-    "pycharm"
     "raycast"
     "spotify"
     "terraform"
