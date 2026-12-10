@@ -44,6 +44,7 @@ for path in \
   $a/linux-desktop.nix \
   $a/sops.nix \
   modules/nixos/storage-labels.nix \
+  modules/standalone-linux/bootstrap-nix-subvolume.sh \
   modules/standalone-linux/system.nix \
   modules/standalone-linux/cachyos.nix \
   modules/standalone-linux/openrgb.nix \
@@ -69,6 +70,7 @@ do
     exit 1
   }
 done
+test -x modules/standalone-linux/bootstrap-nix-subvolume.sh
 
 for retired in \
   modules/flake/outputs.nix \

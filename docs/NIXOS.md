@@ -322,6 +322,7 @@ the system state that Home Manager cannot reach on a foreign distribution.
   VA-API drivers;
 - `/etc/nix/nix.custom.conf`, with `trusted-users = root @wheel` and the shared
   substituter list;
+- the locale, timezone, and virtual console files;
 - the 970 EVO data disk at `/mnt/970`, with a oneshot that gives the desktop
   user ownership;
 - the login account, its Nushell shell, and `/etc/shells`;
@@ -329,11 +330,12 @@ the system state that Home Manager cannot reach on a foreign distribution.
   because OpenSSH rejects the root-owned systemd SSH proxy drop-in inside a
   user namespace sandbox;
 - the `unix_chkpwd` PAM helper wrapper;
-- the CachyOS pacman bootcstrap and fish removal;
+- the CachyOS pacman bootstrap, fish removal, and snapper retention;
 - the Thyx SDDM theme (the Blush preset) and its Qt6 packages;
 - OpenRGB with generated udev rules and `i2c-dev`;
 - a Steam PATH drop-in, the gaming autologin and journal settings, and the
-  Gamescope HDR session.
+  Gamescope HDR session;
+- Docker's log rotation and a monthly system-manager generation expiry.
 
 Apply it from the repository root:
 
@@ -342,7 +344,7 @@ nix run github:numtide/system-manager -- switch --flake .#massive --sudo
 ```
 
 The kernel, the bootloader, and pacman stay with CachyOS. Packages declared in
-`custom.standalone.cachyos.packages` are reconciled by a unit, not installed by
+`standalone.cachyos.packages` are reconciled by a unit, not installed by
 system-manager.
 
 GPU applications resolve EGL and GL through `/run/opengl-driver`. NixOS creates
@@ -377,6 +379,119 @@ nix run github:numtide/system-manager -- switch --flake .#massive --sudo
 nix run .#home-switch
 ```
 
+### Disk space, generations, and snapshots
+
+`/nix` is still a directory inside the CachyOS `@` subvolume, unlike the NixOS
+hosts, which mount `@nix` separately. Snapper snapshots `/`, so a snapshot
+keeps the Nix store blocks that existed when it was taken. Deleting a store
+path then frees nothing until the snapshot is deleted. This layout is the
+structural reason the store grew past 100 GB; generation expiry and retention
+bound it, but moving `/nix` to `@nix` is the durable fix. That move is an
+offline rescue operation, not a system-manager unit: a managed `/nix.mount`
+would be stopped during a switch, and the host-owned fstab must carry the
+mount. Keep the existing pre-migration snapshots until the copy is verified,
+and delete them only after the new layout boots.
+
+Three jobs keep the current layout bounded:
+
+- Home Manager's `nix.gc` timer runs weekly as `mei` with
+  `--delete-older-than 14d`. Nix scans `~/.local/state/nix/profiles`, so this
+  expires both the Home Manager and `nix profile` generations, then collects
+  unreachable paths. The current generation and the newest generation older
+  than the cutoff survive.
+- `nix-generation-expire` runs monthly as root and keeps the five newest
+  system-manager and root generations. It does not run a full collector;
+  Determinate Nix already runs its own store collector, and the Home Manager
+  timer runs the user-side collector.
+- `snapper-retention` sets `NUMBER_LIMIT=4` and `NUMBER_LIMIT_IMPORTANT=3`
+  through `snapper set-config`. Four normal snapshots are two snap-pac
+  pre/post pairs. The distribution's hourly `snapper-cleanup.timer` enforces
+  the limits; the unit sets the keys when system-manager activates it.
+
+The Home Manager timer is a user timer, so it runs while the user manager is
+active; `Persistent=true` catches up at the next login. The root timer runs
+without a session.
+
+Reboot once after the first switch that adds these units, so systemd starts
+the new services and timer. Later changes to the managed files are picked up
+on the next boot or when the unit is started explicitly.
+
+Lowering retention alone does not reclaim the current 100 GB. The newest
+snapshot contains the current store, so it pins the blocks that generation
+expiry makes unreachable. To reclaim them, expire the generations, collect,
+take a fresh post-cleanup snapshot, and delete every older snapshot:
+
+```bash
+# 1. Expire and collect the user profiles.
+nix-collect-garbage --delete-older-than 14d
+
+# 2. Expire the system-manager profiles and collect the store.
+sudo /nix/var/nix/profiles/default/bin/nix-env \
+  --profile /nix/var/nix/profiles/system-manager-profiles/system-manager \
+  --delete-generations +5
+sudo /nix/var/nix/profiles/default/bin/nix-store --gc
+
+# 3. Keep one snapshot of the cleaned tree, then delete the old ones.
+sudo snapper -c root create -d "post-nix-cleanup"
+sudo snapper -c root list
+sudo snapper -c root delete --sync <first>-<last>
+```
+
+The first command removes the old Home Manager and `nix profile` generations;
+the root commands remove the old system-manager links and collect their paths.
+The new snapshot is the highest number. Delete the range from the oldest
+snapshot up to the number before it; if the new snapshot is 67 and the oldest
+is 57, delete `57-66`. If the list has gaps, delete the remaining old numbers
+one at a time. Deleting those snapshots gives up rollback to the pre-cleanup
+states, which is the trade for freeing their blocks. Run this when no switch
+or package transaction is active. Measure with `df -h /` and
+`sudo snapper -c root list` before and after.
+
+#### Fresh install: create `@nix` before Nix
+
+On the next CachyOS install, clone the repository and run the bootstrap script
+before the Nix installer:
+
+```bash
+git clone <repo> ~/nixos
+sudo bash ~/nixos/modules/standalone-linux/bootstrap-nix-subvolume.sh
+```
+
+The script creates `@nix`, adds a host-owned `/nix` entry to `/etc/fstab`, and
+mounts it. The Nix installer then writes its store into that subvolume. The
+script refuses once `/nix/store` exists, so it cannot be used as a live
+migration. After Nix and the two switches, reboot once, then `nix-store-layout`
+reports whether the running host uses `@nix`; check it with
+`journalctl -u nix-store-layout -b`.
+
+#### Moving `/nix` to `@nix` (manual, offline)
+
+The structural fix is a separate `@nix` subvolume, which btrfs excludes from
+snapshots of `@`. It is not automated because a failed `/nix` mount breaks
+every Nix-built login shell and system-manager itself, and because the copy
+needs the daemon stopped. The outline:
+
+1. Boot a rescue medium and mount the btrfs top level (`subvolid=5`).
+2. Create `@nix` and mount `@` and `@nix`. The rescue boot keeps the installed
+   `nix-daemon` and user sessions off the store.
+3. Copy with `cp -a --reflink=always /mnt/old/nix/. /mnt/new/`. Reflink shares
+   extents on the same filesystem, so the store does not need a second full
+   copy's worth of free space.
+4. Move the old directory aside, create an empty `/nix` mountpoint, add
+   `UUID=... /nix btrfs subvol=@nix,noatime,compress=zstd:1 0 0` to
+   `/etc/fstab`, and reboot.
+5. Verify `findmnt -T /nix` shows `subvol=/@nix`, then run `nix doctor` and
+   `nix-store --verify --check-contents`. Delete the old directory, delete
+   every pre-migration snapshot, and collect.
+
+The locale, timezone, and virtual console are managed files. `localectl` and
+`timedatectl` can still change them at runtime, but the next system-manager
+switch replaces those edits. Change `modules/standalone-linux/system.nix`
+instead. Docker's json-file logs are capped at 10 MB per file and three files;
+restart Docker once after the first switch that writes
+`/etc/docker/daemon.json`. The cap applies to new containers; recreate an
+existing container to change its log driver.
+
 ### Gaming
 
 Game launchers stay host-native. Steam and Heroic come from CachyOS. Hydra is
@@ -402,9 +517,8 @@ trainer=/home/mei/Downloads/Lies of P v1.2-v1.8 Plus 25 Trainer.exe
 
 With the game running, press `Super+ALT+T`. Cheat Engine needs Yama
 `ptrace_scope = 0`; the system layer writes
-`/etc/sysctl.d/99-gaming-ptrace.conf`. Apply a sysctl change with
-`sudo sysctl --system` or `sudo systemctl restart systemd-sysctl.service`.
-A reboot also applies it.
+`/etc/sysctl.d/99-gaming-ptrace.conf` and applies it at boot and whenever the
+managed file changes.
 
 `gaming-health` prints Vulkan details, the Nix driver tree, Niri outputs, and
 detected games after a host update. Snap-pac, snapper, and limine-snapper-sync
@@ -495,7 +609,12 @@ through the manifest.
 
 - Zen Browser runs from the `zen-browser` flake input with a declarative profile
   fragment. Spaces, pins, settings, and policies stay declarative; cookies,
-  history, sessions, and extension state do not.
+  history, sessions, and extension state do not. On Linux, Sine loads a pinned
+  local AI Tab Groups mod from `modules/shared/config/zen-ai-tab-groups.nix`;
+  macOS leaves Sine off because its bootloader cannot be injected into the
+  signed app. The profile's `userChrome.css` and `userContent.css` are managed
+  stubs, and transparent browser windows are off, so old theme imports and
+  transparent page bodies cannot show the dark window.
 - Helium comes from the `helium` input through `pkgs/helium.nix`. The wrapper
   replaces the AppImage's bundled fontconfig with the Nix one and points it at a
   generated `FONTCONFIG_FILE`. The bwrap sandbox binds the host `/etc/fonts` but

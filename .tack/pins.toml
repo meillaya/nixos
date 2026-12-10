@@ -41,8 +41,8 @@ frozen = true
 [inputs.noctalia]
 # The release tag rather than the `cachix` branch, which runs past the release.
 # Kept as an explicit URL on purpose: `tag = "v{version}"` resolves the newest
-# release and `frozen` does not hold it back (v5.6.0 on the first update).
-url = "github:noctalia-dev/noctalia/v5.5.0"
+# release and `frozen` does not hold it back.
+url = "github:noctalia-dev/noctalia/v5.7.0"
 # The release carries its own nixpkgs lock; following ours breaks the upstream
 # Cachix artifacts.
 exclude_follow = [ "nixpkgs" ]

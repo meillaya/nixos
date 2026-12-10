@@ -74,6 +74,7 @@ profile record.
 | Change the distro | `distro/` | separate flake; extends `remembrance` and `antagony` |
 | Change the bare-metal lab | `lab/baremetal/` | separate flake; `nix develop ./lab/baremetal` |
 | Change the standalone system layer | `modules/standalone-linux/system.nix` | system-manager owns `/etc`, units, users, wrappers |
+| Prepare the Nix store layout on a fresh CachyOS install | `modules/standalone-linux/bootstrap-nix-subvolume.sh` | run before the Nix installer; creates `@nix` and the fstab mount |
 | Add a CachyOS package or change fish removal | `modules/standalone-linux/cachyos.nix` | pacman bootstrap unit |
 | Change the SDDM theme | `modules/standalone-linux/cachyos.nix`, `pkgs/thyx.nix` | pinned v1.1.0; Blush preset |
 | Change the NixOS login greeter | `modules/nixos/system.nix` | greetd runs Noctalia Greeter; the live profile starts niri from `initial_session` |

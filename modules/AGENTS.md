@@ -84,9 +84,10 @@ their own flake outputs.
   it. `/etc/shells` on the standalone host must list the system-manager Nushell
   path for `pam_shells`.
 - `modules/standalone-linux/cachyos.nix` owns the pacman package bootstrap,
-  fish removal, SDDM theme, and SDDM autologin. `system.nix` owns the
-  coredump watcher and persistent journal. `openrgb.nix` owns the OpenRGB
-  system package and udev rules.
+  fish removal, snapper retention, SDDM theme, and SDDM autologin. `system.nix`
+  owns the coredump watcher, persistent journal, Nix generation expiry, locale
+  files, Docker log caps, and sysctl application. `openrgb.nix` owns the
+  OpenRGB system package and udev rules.
 
 ## ANTI-PATTERNS
 - No `_machine-authority`, intake JSON, enrollment scripts, or

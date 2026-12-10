@@ -175,6 +175,43 @@ in
       '';
     };
 
+    # These three files are usually written by localectl and timedatectl. Owning
+    # them here makes the repository the author; a later host-tool edit is
+    # replaced on the next switch. Change the values in this file instead.
+    # The locale data itself stays in /usr/lib/locale with CachyOS, and
+    # en_CA.UTF-8 is already generated there.
+    environment.etc."locale.conf" = {
+      replaceExisting = true;
+      mode = "0644";
+      text = ''
+        LANG=en_CA.UTF-8
+        LC_ADDRESS=en_CA.UTF-8
+        LC_IDENTIFICATION=en_CA.UTF-8
+        LC_MEASUREMENT=en_CA.UTF-8
+        LC_MONETARY=en_CA.UTF-8
+        LC_NAME=en_CA.UTF-8
+        LC_NUMERIC=en_CA.UTF-8
+        LC_PAPER=en_CA.UTF-8
+        LC_TELEPHONE=en_CA.UTF-8
+        LC_TIME=en_CA.UTF-8
+      '';
+    };
+
+    environment.etc."vconsole.conf" = {
+      replaceExisting = true;
+      mode = "0644";
+      text = ''
+        KEYMAP=us
+        XKBLAYOUT=us
+        XKBMODEL=pc105
+      '';
+    };
+
+    environment.etc."localtime" = {
+      replaceExisting = true;
+      source = "${pkgs.tzdata}/share/zoneinfo/America/Toronto";
+    };
+
     # OpenSSH checks the owner of every file pulled in by an Include. The
     # distribution ssh_config includes /etc/ssh/ssh_config.d/*.conf, and the
     # systemd SSH proxy drop-in there is a root-owned symlink. In a user
@@ -225,6 +262,20 @@ in
         Storage=persistent
         SystemMaxUse=1G
       '';
+    };
+
+    # Docker defaults to unlimited json-file logs. A container that logs a
+    # crash loop can fill the root filesystem, so cap each file and keep three.
+    # dockerd reads this file at start; restart it once after the first switch.
+    environment.etc."docker/daemon.json" = {
+      replaceExisting = true;
+      text = builtins.toJSON {
+        log-driver = "json-file";
+        log-opts = {
+          max-size = "10m";
+          max-file = "3";
+        };
+      };
     };
 
     # Cheat Engine reads another process's memory through process_vm_readv.
@@ -278,6 +329,45 @@ in
         Restart = "always";
         RestartSec = 10;
         Nice = 10;
+      };
+    };
+
+    # system-manager writes sysctl.d entries but does not apply them. This
+    # oneshot makes a switch effective without waiting for a reboot.
+    systemd.services.sysctl-apply = {
+      description = "Apply sysctl settings managed by system-manager";
+      wantedBy = [ "system-manager.target" ];
+      after = [ "systemd-sysctl.service" ];
+      restartTriggers = [ config.environment.etc."sysctl.d/99-gaming-ptrace.conf".source ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = "${pkgs.procps}/bin/sysctl -e --system";
+      };
+    };
+
+    # The /nix mount belongs in the host fstab, not in system-manager: a
+    # system-manager mount unit can be stopped during a switch, which would
+    # unmount the store that system-manager itself is running from. This check
+    # reports the layout without failing a host that has not migrated yet.
+    systemd.services.nix-store-layout = {
+      description = "Check that /nix is the @nix subvolume";
+      wantedBy = [ "system-manager.target" ];
+      before = [ "system-manager.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart = pkgs.writeShellScript "nix-store-layout" ''
+          set -eu
+
+          if ${pkgs.util-linux}/bin/findmnt -n -o OPTIONS -T /nix \
+            | tr ',' '\n' | grep -qxE 'subvol=(/)?@nix'; then
+            echo "/nix is mounted from @nix"
+            exit 0
+          fi
+
+          echo "nix-store-layout: /nix is not mounted from @nix; snapshots of / still capture the store" >&2
+        '';
       };
     };
 
@@ -371,6 +461,58 @@ in
         TasksMax = "infinity";
         Delegate = "yes";
         KillMode = "mixed";
+      };
+    };
+
+    # Determinate Nix already runs its own store collector, which frees
+    # unreachable paths on a regular schedule. It does not expire profile
+    # generations, so this unit only removes old system-manager and root
+    # generation links; the next Determinate collection reclaims their paths.
+    # The user's Home Manager timer handles the profiles under /home/mei,
+    # because a root collector does not scan that directory.
+    systemd.services.nix-generation-expire = {
+      description = "Expire old system-manager and root Nix generations";
+      startAt = "monthly";
+      serviceConfig = {
+        Type = "oneshot";
+        Nice = 19;
+        IOSchedulingClass = "idle";
+        ExecStart = pkgs.writeShellScript "nix-generation-expire" ''
+          set -eu
+
+          nix_env=/nix/var/nix/profiles/default/bin/nix-env
+          system_manager_profile=/nix/var/nix/profiles/system-manager-profiles/system-manager
+          root_profile=/nix/var/nix/profiles/per-user/root/profile
+          status=0
+
+          if [ -L "$system_manager_profile" ]; then
+            if ! "$nix_env" --profile "$system_manager_profile" --delete-generations +5; then
+              echo "nix-generation-expire: could not prune the system-manager profile" >&2
+              status=1
+            fi
+          fi
+
+          if [ -L "$root_profile" ]; then
+            if ! "$nix_env" --profile "$root_profile" --delete-generations +5; then
+              echo "nix-generation-expire: could not prune the root profile" >&2
+              status=1
+            fi
+          fi
+
+          exit "$status"
+        '';
+      };
+    };
+
+    systemd.timers.nix-generation-expire = {
+      # The system-manager timer type reads these common unit options even
+      # though systemd ignores them on a timer; leaving them undefined fails
+      # the generated unit.
+      startLimitBurst = 0;
+      startLimitIntervalSec = 0;
+      timerConfig = {
+        Persistent = true;
+        RandomizedDelaySec = "1h";
       };
     };
   };

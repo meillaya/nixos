@@ -71,8 +71,23 @@ in
     stateVersion = "25.11";
   };
 
-
-
+  # `nix-collect-garbage` only frees paths that are already unreachable. The
+  # `--delete-older-than` argument is what expires the generation links that
+  # keep old Home Manager and `nix profile` closures alive. Run it as the user:
+  # a root collector does not scan /home/mei, which is why the root-only clean
+  # app never pruned these generations. Fourteen days keeps two weeks of
+  # rollback, and the current generation is always protected.
+  #
+  # system-manager has no nix.gc option, so the system-manager and root
+  # profiles get their own expiry unit in ./system.nix. The two run at
+  # different times and Nix serializes garbage collection with its global lock.
+  nix.gc = {
+    automatic = true;
+    dates = "Sun 03:30";
+    randomizedDelaySec = "2h";
+    persistent = true;
+    options = "--delete-older-than 14d";
+  };
 
   # system-manager owns /run/opengl-driver (see ./system.nix), so the user-level
   # gpu module would build a second driver tree and then warn on every switch

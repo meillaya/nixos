@@ -6,7 +6,7 @@ yellow='\033[1;33m'
 reset='\033[0m'
 
 if [[ ${1:-} == "--help" || ${1:-} == "-h" ]]; then
-  printf '%s\n' 'Usage: clean - Deletes system generations older than seven days.'
+  printf '%s\n' 'Usage: clean - Deletes user and system generations older than seven days.'
   exit 0
 fi
 
@@ -19,6 +19,14 @@ if [[ -z $nix_gc ]]; then
   exit 1
 fi
 
+printf '%b\n' "${yellow}Cleaning up old user generations...${reset}"
+user_status=0
+if ! "$nix_gc" --delete-older-than 7d; then
+  printf '%s\n' 'clean: user cleanup failed; continuing with system cleanup' >&2
+  user_status=1
+fi
+
 printf '%b\n' "${yellow}Cleaning up old system generations...${reset}"
 sudo "$nix_gc" --delete-older-than 7d
 printf '%b\n' "${green}Cleanup complete.${reset}"
+exit "$user_status"

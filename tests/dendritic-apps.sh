@@ -50,6 +50,7 @@ assert apps == [
     "home-switch",
     "nh",
     "search-pkgs",
+    "tack",
     "update",
     "zix",
 ], (system, apps)

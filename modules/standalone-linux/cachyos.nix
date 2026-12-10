@@ -24,6 +24,47 @@ let
 
   managedPackages = cfg.packages ++ lib.optionals cfg.thyx.enable cfg.thyx.packages;
 
+  # The kernel, the bootloader, the initramfs, and pacman are CachyOS-owned.
+  # The bootstrap unit is a gap filler for post-install extras, not a second
+  # package manager, so it must not be able to install or replace those.
+  forbiddenPackages = [
+    "amd-ucode"
+    "base"
+    "base-devel"
+    "cachyos-hooks"
+    "cachyos-kernel-manager"
+    "cachyos-plymouth-bootanimation"
+    "cachyos-plymouth-theme"
+    "cachyos-settings"
+    "chwd"
+    "glibc"
+    "limine"
+    "limine-mkinitcpio-hook"
+    "linux"
+    "linux-cachyos"
+    "linux-cachyos-lts"
+    "linux-firmware"
+    "linux-lts"
+    "mkinitcpio"
+    "pacman"
+    "plymouth"
+    "systemd"
+  ];
+
+  forbiddenPrefixes = [
+    "cachyos-plymouth-"
+    "linux-"
+    "mkinitcpio-"
+    "pacman-"
+    "systemd-"
+  ];
+
+  isForbidden = package:
+    lib.elem package forbiddenPackages
+    || lib.any (prefix: lib.hasPrefix prefix package) forbiddenPrefixes;
+
+  forbiddenPresent = builtins.filter isForbidden managedPackages;
+
   bootstrapScript = pkgs.writeShellScript "cachyos-bootstrap" ''
     set -euo pipefail
 
@@ -84,7 +125,6 @@ in
         "snapper"
         "snap-pac"
         "limine-snapper-sync"
-        "linux-cachyos-lts"
         "vulkan-tools"
       ];
       description = "Arch packages the CachyOS host must have.";
@@ -197,6 +237,48 @@ in
           ExecStart = bootstrapScript;
         };
       };
+
+      # Snapper reads a mutable, host-owned configuration file, so this unit
+      # reconciles the retention keys with set-config instead of taking over
+      # the file. Four normal snapshots are two snap-pac pre/post pairs, which
+      # keeps a recent rollback point without pinning six historical Nix
+      # stores. The distribution's hourly cleanup timer enforces the limits.
+      snapper-retention = {
+        description = "Set the snapper root retention policy";
+        wantedBy = [ "system-manager.target" ];
+        before = [ "system-manager.target" ];
+        after = [ "cachyos-bootstrap.service" ];
+        wants = [ "cachyos-bootstrap.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = pkgs.writeShellScript "snapper-retention" ''
+            set -eu
+
+            if [ ! -x /usr/bin/snapper ]; then
+              echo "snapper-retention: snapper is not installed; skipping" >&2
+              exit 0
+            fi
+
+            if ! configs=$(/usr/bin/snapper list-configs 2>/dev/null); then
+              echo "snapper-retention: snapper list-configs failed" >&2
+              exit 1
+            fi
+
+            if ! printf '%s\n' "$configs" | grep -q '^root[[:space:]]'; then
+              echo "snapper-retention: no root configuration; skipping" >&2
+              exit 0
+            fi
+
+            # set-config reads one key=value pair per argv token. A single
+            # quoted string would make NUMBER_LIMIT swallow the rest.
+            /usr/bin/snapper -c root set-config \
+              NUMBER_LIMIT=4 \
+              NUMBER_LIMIT_IMPORTANT=3 \
+              TIMELINE_CREATE=no \
+              TIMELINE_CLEANUP=yes
+          '';
+        };
+      };
     } // lib.optionalAttrs cfg.thyx.enable {
       system-manager-fonts = {
         description = "Refresh the font cache for the system-manager profile";
@@ -209,5 +291,12 @@ in
         };
       };
     };
+
+    assertions = [
+      {
+        assertion = forbiddenPresent == [ ];
+        message = "the CachyOS package lists declare boot or package-manager packages: ${lib.concatStringsSep ", " forbiddenPresent}";
+      }
+    ];
   };
 }

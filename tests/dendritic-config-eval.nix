@@ -63,6 +63,16 @@ assert hasPackages [ "ghostty" "obsidian" "noctalia" "luciole" ] (
 assert packageName nixos.users.users.mei.shell == "nushell";
 # The shared Home Manager payload applies to the NixOS hosts too.
 assert nixos.home-manager.users.mei.home.activation ? fixSshConfigPermissions;
+# Zen Browser: Sine loads the pinned local AI Tab Groups mod on Linux only.
+assert nixos.home-manager.users.mei.programs.zen-browser.profiles.meillaya.sine.enable;
+assert !(entropy.home-manager.users.mei.programs.zen-browser.profiles.meillaya.sine.enable);
+assert nixos.home-manager.users.mei.home.file ? "/home/mei/.config/zen/8lze40dp.Default Profile/chrome/sine-mods/ai-tabgroups-zenbrowser";
+assert
+  lib.hasInfix "ai-tabgroups-zenbrowser"
+  nixos.home-manager.users.mei.home.activation.zenAiTabGroups.data;
+assert nixos.home-manager.users.mei.programs.zen-browser.profiles.meillaya.settings."browser.tabs.allow_transparent_browser" == false;
+assert lib.hasInfix "Managed by Nix" nixos.home-manager.users.mei.programs.zen-browser.profiles.meillaya.userContent;
+assert nixos.home-manager.users.mei.home.file ? "/home/mei/.config/zen/8lze40dp.Default Profile/chrome/userContent.css";
 # The NixOS hosts already provide the PAM helper wrapper that Nix-built
 # Noctalia expects. The standalone layer mirrors the same wrapper.
 assert nixos.security.wrappers.unix_chkpwd.setuid;
@@ -93,6 +103,31 @@ assert lib.hasInfix "trusted-users = root @wheel" system.environment.etc."nix/ni
 assert lib.any (rule: lib.hasInfix "/run/opengl-driver" rule) system.systemd.tmpfiles.rules;
 assert lib.any (rule: lib.hasInfix "amdgpu-coredump" rule) system.systemd.tmpfiles.rules;
 assert builtins.hasAttr "amdgpu-coredump" system.systemd.services;
+
+# The standalone host owns its locale, timezone, and virtual console through
+# system-manager. The values match the CachyOS install they replace.
+assert lib.hasInfix "LANG=en_CA.UTF-8" system.environment.etc."locale.conf".text;
+assert lib.hasInfix "KEYMAP=us" system.environment.etc."vconsole.conf".text;
+assert builtins.hasAttr "localtime" system.environment.etc;
+assert lib.hasInfix "max-size" system.environment.etc."docker/daemon.json".text;
+
+# Generation expiry has two owners: Home Manager expires and collects the
+# user's profiles, and system-manager expires the system-manager and root
+# profiles. The root unit leaves store collection to Determinate Nix.
+assert massive.nix.gc.automatic;
+assert massive.nix.gc.options == "--delete-older-than 14d";
+assert builtins.hasAttr "nix-generation-expire" system.systemd.services;
+assert builtins.hasAttr "nix-generation-expire" system.systemd.timers;
+assert system.systemd.timers.nix-generation-expire.timerConfig.OnCalendar == [ "monthly" ];
+assert system.systemd.timers.nix-generation-expire.timerConfig.Persistent;
+assert system.systemd.timers.nix-generation-expire.timerConfig.RandomizedDelaySec == "1h";
+assert builtins.hasAttr "sysctl-apply" system.systemd.services;
+assert lib.hasInfix "sysctl -e --system" (toString system.systemd.services.sysctl-apply.serviceConfig.ExecStart);
+assert system.systemd.services.sysctl-apply.restartTriggers != [ ];
+assert builtins.hasAttr "nix-store-layout" system.systemd.services;
+assert builtins.hasAttr "snapper-retention" system.systemd.services;
+assert !(lib.elem "linux-cachyos-lts" system.standalone.cachyos.packages);
+
 # Boot autologin starts Niri, but a session ends at the greeter so the
 # Gamescope HDR session can be chosen without editing SDDM config by hand.
 assert lib.hasInfix "Relogin=false" system.environment.etc."sddm.conf.d/10-gaming-autologin.conf".text;

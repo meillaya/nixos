@@ -12,7 +12,7 @@
     "nix-plist-manager": "github:sushydev/nix-plist-manager",
     "nix-systems": "github:nix-systems/default",
     "nixpkgs": "github:nixos/nixpkgs/nixos-unstable",
-    "noctalia": "github:noctalia-dev/noctalia/v5.5.0",
+    "noctalia": "github:noctalia-dev/noctalia/v5.7.0",
     "sops-nix": "github:Mic92/sops-nix",
     "spicetify-nix": "github:Gerg-L/spicetify-nix",
     "system-manager": "github:numtide/system-manager",
@@ -122,9 +122,10 @@
     "type": "github",
     "owner": "noctalia-dev",
     "repo": "noctalia",
-    "rev": "c2573248a89470383e41b8e1ac432424691cbc1f",
-    "narHash": "sha256-JFT5v+NFN6j/5nDZ5oKizflUsGJNMvwCOdt+4zZ0IX8=",
-    "lastModified": 1794447720
+    "rev": "e0a4374110154eda3c0d012f70a4e375f0f33a27",
+    "narHash": "sha256-cYii5OGvs1KscSM72T1zr0BuTxSM6OyaRiGtIzCTwxs=",
+    "lastModified": 1796736917,
+    "public": true
   },
   "sops-nix": {
     "type": "github",
