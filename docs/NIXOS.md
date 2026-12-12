@@ -191,8 +191,8 @@ Three files provide the fleet-wide facts.
 The nixpkgs policy has three jobs:
 
 - It allows a short, name-only list of unfree packages: `android-studio`,
-  `google-chrome`, `obsidian`, `postman`, `raycast`, `spotify`, `terraform`,
-  `unrar`, and `vagrant`.
+  `google-chrome`, `obsidian`, `postman`, `raycast`, `spotify`, `steam`,
+  `terraform`, `unrar`, and `vagrant`.
 - It applies the overlays every host shares. `ghostty-bin` provides the signed
   macOS DMG because upstream's source package does not build there. The zix pin
   overlay applies `zix/managed/pins.json` through nixpkgs-multiverse.
@@ -299,7 +299,7 @@ directories as well, because nh calls `sudo` by name.
 - `modules/darwin/user-home.nix` is the Home Manager module, with a backup
   command that never clobbers an earlier backup.
 - `modules/darwin/packages.nix` starts from the shared package list and adds the
-  macOS-only apps, including the local `ghostty-bin` DMG and OmniWM.
+  macOS-only apps, including the local `ghostty-bin` DMG, OmniWM, and Steam.
 - `nix run .#build-switch` runs `darwin-rebuild switch` through sudo.
 
 There is no Homebrew in this configuration. Look packages up with `mcp-nixos` or
@@ -632,6 +632,9 @@ through the manifest.
   its terminfo entry and the ssh guard that keeps `TERM=xterm-rex` off hosts
   that lack the entry. The NixOS workstations run the personal server as a
   systemd user unit; the Rex app owns the server on macOS.
+- Steam is a local DMG package from `pkgs/steam.nix` because nixpkgs' `steam`
+  is the Linux FHS wrapper. The signed bootstrap downloads the full client
+  into `~/Library/Application Support/Steam` on first launch.
 - `uv` is in the shared package list, so every host has it.
 - Calibre has a split: preferences such as save-to-disk templates and
   metadata-source behavior are managed files under `~/.config/calibre`, while

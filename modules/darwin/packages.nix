@@ -16,6 +16,9 @@ shared-packages ++ [
   postman
   vesktop
   raycast
+  # nixpkgs' steam is the Linux FHS wrapper, so the Mac takes Valve's signed
+  # bootstrap DMG through the local derivation.
+  (pkgs.callPackage ../../pkgs/steam.nix { })
 
   # tailscale is deliberately absent here: modules/darwin/base.nix enables
   # services.tailscale, which installs the package itself and runs the daemon.

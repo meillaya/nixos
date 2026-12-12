@@ -81,6 +81,10 @@ assert packageName nixos.home-manager.users.mei.programs.rex.package == "rex";
 assert entropy.home-manager.users.mei.programs.rex.enable;
 assert !entropy.home-manager.users.mei.services.rex.enable;
 assert !(massive.programs ? rex);
+# Steam comes from the local DMG package because nixpkgs' steam is Linux only.
+assert hasPackages [ "steam" ] (
+  entropy.home-manager.users.mei.home.packages ++ entropy.environment.systemPackages
+);
 # The NixOS hosts already provide the PAM helper wrapper that Nix-built
 # Noctalia expects. The standalone layer mirrors the same wrapper.
 assert nixos.security.wrappers.unix_chkpwd.setuid;

@@ -12,6 +12,7 @@ let
     "postman"
     "raycast"
     "spotify"
+    "steam"
     "terraform"
     "unrar"
     "vagrant"
