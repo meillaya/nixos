@@ -5,10 +5,9 @@
 # the mei user aspect -> inputs.zen-browser.homeModules.beta. It does NOT copy
 # open/non-pinned tabs (per-plan guardrail: spaces+pins declarative sync only).
 #
-# Space ids (stable, from the live profile):
-#   Personal: 66b75881-fbf4-40c5-95de-ac8041642aad
-#   Dev: d46a1a4d-05e0-42a1-aa6e-999f43d3c90f
-#   Work: cf68abf2-8397-4a1a-9304-f3d0c5354597
+# Space ids are derived from the attribute names (stableId "space:<name>"),
+# so rename a space only when its id should change: the zen-browser id ledger
+# moves the browser's existing state to the new id on the next switch.
 # Pin identity is the live zenSyncId (timestamp form), matching each real pinned tab.
 { pkgs, lib, ... }:
 {
@@ -54,15 +53,12 @@
       spacesForce = true;
       spaces = {
         "Personal" = {
-          id = "66b75881-fbf4-40c5-95de-ac8041642aad";
           icon = "chrome://browser/skin/zen-icons/selectable/water.svg";
         };
         "Dev" = {
-          id = "d46a1a4d-05e0-42a1-aa6e-999f43d3c90f";
           icon = "chrome://browser/skin/zen-icons/selectable/code.svg";
         };
         "Work" = {
-          id = "cf68abf2-8397-4a1a-9304-f3d0c5354597";
           icon = "chrome://browser/skin/zen-icons/selectable/briefcase.svg";
         };
       };
