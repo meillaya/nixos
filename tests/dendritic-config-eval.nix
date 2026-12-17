@@ -57,7 +57,7 @@ assert nixos.services.pipewire.enable;
 assert nixos.services.power-profiles-daemon.enable;
 assert nixos.services.upower.enable;
 assert nixos.networking.networkmanager.enable;
-assert hasPackages [ "ghostty" "obsidian" "noctalia" "luciole" ] (
+assert hasPackages [ "ghostty" "obsidian" "noctalia" "luciole" "docker" "docker-compose" ] (
   nixos.home-manager.users.mei.home.packages ++ nixos.environment.systemPackages
 );
 assert packageName nixos.users.users.mei.shell == "nushell";
@@ -83,6 +83,10 @@ assert !entropy.home-manager.users.mei.services.rex.enable;
 assert !(massive.programs ? rex);
 # Steam comes from the local DMG package because nixpkgs' steam is Linux only.
 assert hasPackages [ "steam" ] (
+  entropy.home-manager.users.mei.home.packages ++ entropy.environment.systemPackages
+);
+# Docker is the CLI plus compose everywhere; the Mac adds colima for its VM.
+assert hasPackages [ "docker" "docker-compose" "colima" ] (
   entropy.home-manager.users.mei.home.packages ++ entropy.environment.systemPackages
 );
 # The NixOS hosts already provide the PAM helper wrapper that Nix-built

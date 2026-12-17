@@ -2,7 +2,7 @@
 
 with pkgs;
 let
-  shared-packages = import ../shared/packages.nix { inherit pkgs; includeDocker = false; };
+  shared-packages = import ../shared/packages.nix { inherit pkgs; };
 in
 shared-packages ++ [
   # App replacements formerly installed as casks
@@ -25,6 +25,9 @@ shared-packages ++ [
 
   # Development tools
   cocoapods
+  # The Docker engine on macOS runs in a VM. Colima owns that Lima VM; the
+  # shared package list supplies the docker CLI and compose.
+  colima
   dockutil
   helix
   micro

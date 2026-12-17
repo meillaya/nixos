@@ -1,4 +1,4 @@
-{ pkgs, includeDocker ? true }:
+{ pkgs }:
 
 with pkgs;
 [
@@ -89,6 +89,10 @@ with pkgs;
   git-filter-repo
   act
   actionlint
+  # Docker CLI and compose ship on every host. Linux runs the rootless
+  # dockerd; the Mac runs colima's VM.
+  docker
+  docker-compose
   terraform
   kubectl
   kind
@@ -139,11 +143,6 @@ with pkgs;
   python3
   virtualenv
   zig
-]
-++ pkgs.lib.optionals includeDocker [
-  # Cloud-related tools and SDKs
-  docker
-  docker-compose
 ]
 
 # zix is a developer tool. Run it from the flake (`nix run .#zix`) or the

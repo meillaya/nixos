@@ -15,8 +15,9 @@
 #            socket. Docker clients then get Docker Engine behavior, including
 #            BuildKit builds and `docker exec`, while the podman CLI keeps its
 #            own socket. No root daemon is involved on a foreign distro.
-#   darwin * deliberately untouched: Docker Desktop/colima and `podman machine`
-#            already run the engine inside a VM, never as a host root process.
+#   darwin * no host daemon or `docker` group here either. The shared package
+#            list installs the Docker CLI and compose, and colima runs the
+#            engine in a Lima VM, so no root process listens on the Mac.
 { den, ... }:
 {
   den.aspects.rootless-containers = {

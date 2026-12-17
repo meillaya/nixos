@@ -299,7 +299,8 @@ directories as well, because nh calls `sudo` by name.
 - `modules/darwin/user-home.nix` is the Home Manager module, with a backup
   command that never clobbers an earlier backup.
 - `modules/darwin/packages.nix` starts from the shared package list and adds the
-  macOS-only apps, including the local `ghostty-bin` DMG, OmniWM, and Steam.
+  macOS-only apps, including the local `ghostty-bin` DMG, OmniWM, and Steam,
+  plus colima for the Docker engine's Lima VM.
 - `nix run .#build-switch` runs `darwin-rebuild switch` through sudo.
 
 There is no Homebrew in this configuration. Look packages up with `mcp-nixos` or
@@ -635,6 +636,10 @@ through the manifest.
 - Steam is a local DMG package from `pkgs/steam.nix` because nixpkgs' `steam`
   is the Linux FHS wrapper. The signed bootstrap downloads the full client
   into `~/Library/Application Support/Steam` on first launch.
+- Docker CLI and compose come from the shared package list on every host. The
+  NixOS workstations run the rootless dockerd through `rootless-containers`;
+  the Mac has no native daemon, so `colima start` brings up the engine in a
+  Lima VM and the CLI talks to it there.
 - `uv` is in the shared package list, so every host has it.
 - Calibre has a split: preferences such as save-to-disk templates and
   metadata-source behavior are managed files under `~/.config/calibre`, while
