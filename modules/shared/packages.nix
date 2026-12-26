@@ -104,7 +104,7 @@ with pkgs;
   mcp-nixos
   fzf
   flyctl
-  railway
+  (pkgs.callPackage ../../pkgs/railway.nix { })
   podman
   vagrant
   zed-editor
