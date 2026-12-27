@@ -8,6 +8,7 @@
     "home-manager": "github:nix-community/home-manager",
     "import-tree": "github:vic/import-tree",
     "luciole": "github:noctalia-dev/luciole",
+    "memoria": "github:meillaya/memoria",
     "multiverse": "github:fzakaria/nixpkgs-multiverse",
     "nix-plist-manager": "github:sushydev/nix-plist-manager",
     "nix-systems": "github:nix-systems/default",
@@ -86,6 +87,15 @@
     "rev": "c719bd8dcf5864f22b6d41f3c4327ea5089d34e3",
     "narHash": "sha256-Q9YuEz3475qRn6ujhOU4kKJ4ap49mVWTBQv8A2D5DsA=",
     "lastModified": 1798301977,
+    "public": true
+  },
+  "memoria": {
+    "type": "github",
+    "owner": "meillaya",
+    "repo": "memoria",
+    "rev": "eac8305b1bf552f176ff983d02d4f91b802b739a",
+    "narHash": "sha256-JnOuYY+jUOvNM/qz6BOWQ9nLHdhwm4kjEZYgOvX/SD8=",
+    "lastModified": 1798409541,
     "public": true
   },
   "multiverse": {

@@ -80,6 +80,15 @@ assert packageName nixos.home-manager.users.mei.programs.rex.package == "rex";
 assert entropy.home-manager.users.mei.programs.rex.enable;
 assert !entropy.home-manager.users.mei.services.rex.enable;
 assert !(massive.programs ? rex);
+# Memoria runs on the Linux workstations and the standalone host, with the
+# fork settings declared in modules/aspects/memoria.nix.
+assert nixos.home-manager.users.mei.programs.hex.enable;
+assert nixos.home-manager.users.mei.programs.hex.autostart;
+assert nixos.home-manager.users.mei.programs.hex.installModel;
+assert nixos.home-manager.users.mei.programs.hex.settings."dictation_processing.rules.enabled";
+assert massive.programs.hex.enable;
+assert massive.programs.hex.settings."insertion.enabled";
+assert !(entropy.home-manager.users.mei.programs ? hex);
 # Steam comes from the local DMG package because nixpkgs' steam is Linux only.
 assert hasPackages [ "steam" ] (
   entropy.home-manager.users.mei.home.packages ++ entropy.environment.systemPackages

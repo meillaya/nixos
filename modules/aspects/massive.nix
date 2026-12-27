@@ -9,6 +9,7 @@
         den.aspects.noctalia
         den.aspects.luciole
         den.aspects.desktop-media
+        den.aspects.memoria
       ];
       homeManager = import ../standalone-linux/home-manager.nix {
         inherit inputs;

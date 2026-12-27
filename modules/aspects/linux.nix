@@ -8,5 +8,6 @@
     den.aspects.desktop-media
     den.aspects.x86-hardware
     den.aspects.rex
+    den.aspects.memoria
   ];
 }

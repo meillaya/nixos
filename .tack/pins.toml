@@ -98,3 +98,9 @@ url = "github:fzakaria/nixpkgs-multiverse"
 # CLI, and the NixOS workstations also run the personal server.
 [inputs.rex]
 url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz"
+
+[inputs.memoria]
+url = "github:meillaya/memoria"
+
+[inputs.memoria.follows]
+home-manager = "home-manager"

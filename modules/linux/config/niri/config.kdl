@@ -66,6 +66,7 @@ binds {
     Super+E hotkey-overlay-title="Open Files: Dolphin" { spawn-sh "env QT_STYLE_OVERRIDE=kvantum QT_QUICK_CONTROLS_STYLE=org.kde.desktop XDG_MENU_PREFIX=plasma- GTK_THEME=Sweet-Dark GTK_USE_PORTAL=1 dolphin"; }
     Super+ALT+L hotkey-overlay-title="Lock Screen" { spawn-sh "noctalia msg screen-lock"; }
     Super+ALT+T hotkey-overlay-title="Game Trainer" { spawn "game-trainer"; }
+    Super+ALT+D repeat=false hotkey-overlay-title="Dictate: Memoria" { spawn-sh "memoria dictation toggle"; }
 
     // ─── Media / Audio ───
     XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "noctalia msg volume-up"; }
