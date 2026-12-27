@@ -9,10 +9,12 @@
 # so rename a space only when its id should change: the zen-browser id ledger
 # moves the browser's existing state to the new id on the next switch.
 # Pin identity is the live zenSyncId (timestamp form), matching each real pinned tab.
-{ pkgs, lib, ... }:
-{
-  imports = [ ./zen-ai-tab-groups.nix ];
+{ config, pkgs, lib, ... }:
 
+let
+  zen = config.programs.zen-browser;
+in
+{
   programs.zen-browser = {
     enable = true;
 
@@ -63,11 +65,24 @@
         };
       };
     } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-      # Sine (github.com/CosmoCreeper/Sine) is the mod manager that loads the
-      # local AI Tab Groups mod. It injects a bootloader into the application
-      # directory, which the signed macOS app cannot take, so only Linux
-      # profiles enable it.
+      # Sine (github.com/CosmoCreeper/Sine) is the mod manager. It injects a
+      # bootloader into the application directory, which the signed macOS app
+      # cannot take, so only Linux profiles enable it.
       sine.enable = true;
     };
+  };
+
+  # Tidy Tabs was removed from the declarative profile. Drop its entry and
+  # directory from existing profiles so Sine does not load a missing mod.
+  home.activation = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    zenRemoveTidyTabs = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      mods_file=${lib.escapeShellArg "${zen.profilesPath}/${zen.profiles.meillaya.path}/chrome/sine-mods/mods.json"}
+      mod_dir=${lib.escapeShellArg "${zen.profilesPath}/${zen.profiles.meillaya.path}/chrome/sine-mods/ai-tabgroups-zenbrowser"}
+      if [ -s "$mods_file" ] && ${pkgs.jq}/bin/jq -e 'type == "object"' "$mods_file" >/dev/null 2>&1; then
+        ${pkgs.jq}/bin/jq 'del(.["ai-tabgroups-zenbrowser"])' "$mods_file" > "$mods_file.tmp"
+        ${pkgs.coreutils}/bin/mv "$mods_file.tmp" "$mods_file"
+      fi
+      ${pkgs.coreutils}/bin/rm -rf "$mod_dir"
+    '';
   };
 }

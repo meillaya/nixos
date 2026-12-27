@@ -8,7 +8,7 @@ is the manual; this file is the map from "I touched X" to "run Y".
 | Gate | Command | Cost | What it covers |
 | --- | --- | --- | --- |
 | prose | `bash tests/prose.sh` | seconds | the rules in `tools/check-prose.py` |
-| full | `nix flake check --all-systems --no-build` | minutes, evaluation only | architecture, boundaries, apps, shells, config eval, zix, agent settings, prose, thyx theme |
+| full | `nix flake check --all-systems --no-build` | minutes, evaluation only | architecture, boundaries, apps, shells, config eval, zix, agent settings, prose |
 
 Run the full gate before a commit. It is the command CI runs in its `check` job,
 and `--all-systems` means a mistake on the host you are not sitting in front of
@@ -28,7 +28,7 @@ To see what a switch would do without touching the running system, `nix run
 | the login shell or `p10k.zsh` | `bash tests/dendritic-shells.sh` | Nushell and Bash must resolve to store paths |
 | `flake.nix`, `modules/flake/*` | full gate, plus `bash tests/dendritic-apps.sh` | the app inventory is asserted, so a new app needs the test updated |
 | `apps/<system>/*` | `bash tests/script-args.sh` and `bash tests/dendritic-apps.sh` | argument passing and the app list |
-| `pkgs/*.nix` | `nix build .#<name>`; for `thyx.nix`, `nix build .#checks.x86_64-linux.thyx-theme` | the derivation builds and keeps the SDDM theme contract |
+| `pkgs/*.nix` | `nix build .#<name>` | the derivation builds |
 | `zix.json`, `tools/zix`, `zix/managed` | `bash tests/zix.sh` | unit tests and the offline smoke checks |
 | `agent-settings.nix`, `agents/*.nix` | `nix build .#agent-settings` | the merged rules must render and keep every section |
 | `docs`, `README.md`, comments | `bash tests/prose.sh` | the prose rules apply to comments too |

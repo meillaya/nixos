@@ -331,8 +331,9 @@ the system state that Home Manager cannot reach on a foreign distribution.
   because OpenSSH rejects the root-owned systemd SSH proxy drop-in inside a
   user namespace sandbox;
 - the `unix_chkpwd` PAM helper wrapper;
-- the CachyOS pacman bootstrap, fish removal, and snapper retention;
-- the Thyx SDDM theme (the Blush preset) and its Qt6 packages;
+- the CachyOS pacman bootstrap, fish and SDDM removal, and snapper retention;
+- the greetd configuration, Noctalia Greeter packages, and display-manager
+  alias to its unit;
 - OpenRGB with generated udev rules and `i2c-dev`;
 - a Steam PATH drop-in, the gaming autologin and journal settings, and the
   Gamescope HDR session;
@@ -355,9 +356,9 @@ the tmpfiles rule itself and a reboot creates the symlink. Home Manager's
 
 A GPU reset can kill the compositor. `amdgpu-coredump` reads the kernel dump
 from `/sys/class/devcoredump` and writes it under `/var/lib/amdgpu-coredump`.
-The journal is persistent and capped at 1 GB. SDDM autologins Niri at boot;
-when a session ends it returns to the greeter, so the Gamescope HDR session can
-be selected. A GPU reset therefore costs one login.
+The journal is persistent and capped at 1 GB. greetd autologins Niri at boot;
+when a session ends it returns to the Noctalia Greeter, so the Gamescope HDR
+session can be selected. A GPU reset therefore costs one login.
 
 ### Home Manager on massive
 
@@ -536,10 +537,10 @@ ST 2084 EOTF and HDR static metadata, so the monitor accepts HDR10 over
 DisplayPort. Niri 26.04 has no HDR output and no color management, which means
 the normal desktop and every Niri application stay SDR.
 
-`pkgs/gamescope-hdr-session.nix` adds a `Gamescope HDR` session to SDDM. It
-hands the monitor to the host gamescope with `--backend drm`, `--hdr-enabled`,
-and `--hdr-itm-enabled`, then starts the host Steam in Big Picture. The session
-exports the variables that let games see HDR:
+`pkgs/gamescope-hdr-session.nix` adds a `Gamescope HDR` session to the login
+screen. It hands the monitor to the host gamescope with `--backend drm`,
+`--hdr-enabled`, and `--hdr-itm-enabled`, then starts the host Steam in Big
+Picture. The session exports the variables that let games see HDR:
 
 ```bash
 ENABLE_GAMESCOPE_WSI=1
@@ -550,17 +551,16 @@ STEAM_GAMESCOPE_FORCE_OUTPUT_TO_HDR10PQ_DEFAULT=1
 STEAM_GAMESCOPE_COLOR_MANAGED=1
 ```
 
-To use it, log out, pick `Gamescope HDR` at the SDDM greeter, and open a game
-that has an HDR option. Games that support HDR detect it through DXGI and the
-gamescope WSI layer; other Vulkan applications launched from that session share
-the layer. Enable the monitor's HDR preset in its OSD if it is not automatic.
-The session drives the `DP-1` connector; edit the package if the monitor moves
-to another output. It writes gamescope output to
-`~/.local/share/sddm/gamescope-hdr.log`; SDDM's own `wayland-session.log` is
-reused by the next session, so use the dedicated file when the screen stays
-black. Steam runs as normal Big Picture, not the Steam Deck client, because the
-Deck flags switch the shared client to a beta branch and start a large
-first-run download while gamescope shows a black screen.
+To use it, log out, pick `Gamescope HDR` at the Noctalia Greeter, and open a
+game that has an HDR option. Games that support HDR detect it through DXGI and
+the gamescope WSI layer; other Vulkan applications launched from that session
+share the layer. Enable the monitor's HDR preset in its OSD if it is not
+automatic. The session drives the `DP-1` connector; edit the package if the
+monitor moves to another output. It writes gamescope output to
+`~/.local/share/gamescope-hdr.log`; use that file when the screen stays black.
+Steam runs as normal Big Picture, not the Steam Deck client, because the Deck
+flags switch the shared client to a beta branch and start a large first-run
+download while gamescope shows a black screen.
 
 HDR is limited to that session. Applications in a Niri session cannot use HDR
 until Niri implements color management.
@@ -596,8 +596,9 @@ ddcutil detect
 Do not restart Niri or Noctalia just to test DDC access. Toggle the brightness
 setting in the Noctalia UI if it needs a refresh.
 
-The login screen differs per system: NixOS uses the Noctalia greeter through
-greetd, and massive uses SDDM with the Thyx theme.
+Every Linux host uses Noctalia Greeter through greetd. The NixOS hosts configure
+it through the nixpkgs module, and massive configures greetd and the greeter
+files through system-manager.
 
 ## Applications, media, and browsers
 
@@ -610,12 +611,13 @@ through the manifest.
 
 - Zen Browser runs from the `zen-browser` flake input with a declarative profile
   fragment. Spaces, pins, settings, and policies stay declarative; cookies,
-  history, sessions, and extension state do not. On Linux, Sine loads a pinned
-  local AI Tab Groups mod from `modules/shared/config/zen-ai-tab-groups.nix`;
-  macOS leaves Sine off because its bootloader cannot be injected into the
-  signed app. The profile's `userChrome.css` and `userContent.css` are managed
-  stubs, and transparent browser windows are off, so old theme imports and
-  transparent page bodies cannot show the dark window.
+  history, sessions, and extension state do not. On Linux, Sine is the mod
+  manager; macOS leaves Sine off because its bootloader cannot be injected into
+  the signed app. A Home Manager activation removes the retired Tidy Tabs mod
+  entry and directory from existing profiles. The profile's `userChrome.css`
+  and `userContent.css` are managed stubs, and transparent browser windows are
+  off, so old theme imports and transparent page bodies cannot show the dark
+  window.
 - Helium comes from the `helium` input through `pkgs/helium.nix`. The wrapper
   replaces the AppImage's bundled fontconfig with the Nix one and points it at a
   generated `FONTCONFIG_FILE`. The bwrap sandbox binds the host `/etc/fonts` but

@@ -48,7 +48,6 @@ for path in \
   modules/standalone-linux/system.nix \
   modules/standalone-linux/cachyos.nix \
   modules/standalone-linux/openrgb.nix \
-  pkgs/thyx.nix \
   pkgs/hydralauncher.nix \
   pkgs/game-trainer.nix \
   pkgs/game-trainer.sh \

@@ -5,24 +5,22 @@
 # package is missing or a removal target is present, and it never refreshes the
 # sync database, because `pacman -Sy` without a full upgrade is unsupported.
 #
-# The SDDM theme stays inside the Nix store. /etc/sddm.conf.d points ThemeDir at
-# the system-manager profile, so no theme files are copied into /usr/share.
+# greetd runs Noctalia Greeter. The distribution owns the greetd unit, so the
+# display-manager alias points at it through a tmpfiles link. The greeter state
+# directory and its link to greeter.toml are prepared after the bootstrap unit
+# installs the packages that create the greeter account.
 { config, lib, pkgs, ... }:
 
 let
   cfg = config.standalone.cachyos;
 
-  thyx = pkgs.callPackage ../../pkgs/thyx.nix {
-    preset = cfg.thyx.preset;
-  };
-
-  # The Gamescope session sits beside Niri at the SDDM greeter. Niri has no HDR
-  # output, so this is where games and applications can use the HDR monitor.
+  # The Gamescope session sits beside Niri at the Noctalia Greeter. Niri has no
+  # HDR output, so this is where games and applications can use the HDR monitor.
   gamescopeHdrSession = pkgs.callPackage ../../pkgs/gamescope-hdr-session.nix { };
 
   pacman = "/usr/bin/pacman";
 
-  managedPackages = cfg.packages ++ lib.optionals cfg.thyx.enable cfg.thyx.packages;
+  managedPackages = cfg.packages;
 
   # The kernel, the bootloader, the initramfs, and pacman are CachyOS-owned.
   # The bootstrap unit is a gap filler for post-install extras, not a second
@@ -105,11 +103,13 @@ let
 in
 {
   options.standalone.cachyos = {
-    enable = lib.mkEnableOption "the CachyOS package bootstrap and SDDM theme";
+    enable = lib.mkEnableOption "the CachyOS package bootstrap and Noctalia Greeter";
 
     packages = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [
+        "greetd"
+        "noctalia-greeter"
         "yay"
         "cachyos-gaming-meta"
         "cachyos-gaming-applications"
@@ -138,66 +138,49 @@ in
         "fish-autopair"
         "fish-pure-prompt"
         "fisher"
+        "sddm"
       ];
       description = "Arch packages the CachyOS host must not have.";
-    };
-
-    thyx = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = "Whether to install and select the Thyx SDDM theme.";
-      };
-
-      preset = lib.mkOption {
-        type = lib.types.enum [
-          "blush"
-          "cinder"
-          "gilded"
-          "malachite"
-          "sakura"
-        ];
-        default = "blush";
-        description = "Thyx preset copied over theme.conf.";
-      };
-
-      packages = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [
-          "sddm"
-          "qt6-declarative"
-          "qt6-multimedia"
-          "qt6-multimedia-ffmpeg"
-          "qt6-5compat"
-          "qt6-svg"
-        ];
-        description = "Arch packages that provide the SDDM greeter and its Qt QML modules.";
-      };
     };
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages =
-      lib.optional cfg.thyx.enable thyx
-      ++ [ gamescopeHdrSession ];
+    environment.systemPackages = [ gamescopeHdrSession ];
 
     environment.etc = {
-      # Boot autologin starts Niri. Relogin stays off so that ending a session
-      # returns to the greeter, where Gamescope HDR can be picked. A GPU reset
+      # Boot autologin starts Niri once. Ending the session returns to the
+      # Noctalia Greeter, where Gamescope HDR can be picked. A GPU reset
       # therefore costs one login instead of an automatic restart.
-      "sddm.conf.d/10-gaming-autologin.conf".text = ''
-        [Autologin]
-        User=${config.standalone.userName}
-        Session=niri
-        Relogin=false
-      '';
+      "greetd/config.toml" = {
+        replaceExisting = true;
+        text = ''
+          [terminal]
+          vt = 1
 
-      # The Gamescope HDR desktop file lives in the system-manager profile.
-      # Add that directory to the SDDM search path without dropping the two
-      # distribution directories.
-      "sddm.conf.d/20-gamescope-hdr.conf".text = ''
-        [Wayland]
-        SessionDir=/run/system-manager/sw/share/wayland-sessions,/usr/local/share/wayland-sessions,/usr/share/wayland-sessions
+          [default_session]
+          command = "/usr/bin/noctalia-greeter-session"
+          user = "greeter"
+
+          [initial_session]
+          command = "/usr/bin/niri-session"
+          user = ${builtins.toJSON config.standalone.userName}
+        '';
+      };
+
+      "noctalia-greeter/greeter.toml".text = ''
+        [session]
+        default = "Niri"
+
+        [user]
+        default = ${builtins.toJSON config.standalone.userName}
+
+        [keyboard]
+        layout = "us"
+        options = "ctrl:nocaps"
+
+        [cursor]
+        theme = "Adwaita"
+        size = 24
       '';
 
       # Noctalia starts desktop apps with systemd-run and copies its own
@@ -209,25 +192,17 @@ in
         [Service]
         Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
       '';
-    } // lib.optionalAttrs cfg.thyx.enable {
-      "sddm.conf.d/00-system-manager-theme.conf".text = ''
-        [Theme]
-        Current=thyx
-        ThemeDir=/run/system-manager/sw/share/sddm/themes
-      '';
-
-      "fonts/conf.d/10-system-manager.conf".text = ''
-        <?xml version="1.0"?>
-        <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
-        <fontconfig>
-          <dir>/run/system-manager/sw/share/fonts</dir>
-        </fontconfig>
-      '';
     };
+
+    # greetd ships the unit; the display-manager alias is the enablement. The
+    # alias points at the distribution unit, matching `systemctl enable greetd`.
+    systemd.tmpfiles.rules = [
+      "L+ /etc/systemd/system/display-manager.service - - - - /usr/lib/systemd/system/greetd.service"
+    ];
 
     systemd.services = {
       cachyos-bootstrap = {
-        description = "Install the CachyOS gaming packages and remove the fish stack";
+        description = "Install the CachyOS packages and remove the fish stack and SDDM";
         wantedBy = [ "system-manager.target" ];
         before = [ "system-manager.target" "display-manager.service" ];
         after = [ "network.target" ];
@@ -235,6 +210,28 @@ in
           Type = "oneshot";
           RemainAfterExit = true;
           ExecStart = bootstrapScript;
+        };
+      };
+
+      # The greetd package creates the greeter account, and greeter.toml sits
+      # under /var/lib rather than /etc, so the bootstrap unit installs the
+      # packages before this unit creates the state directory and links the
+      # declarative configuration into it.
+      noctalia-greeter-config = {
+        description = "Create the Noctalia Greeter state directory and greeter.toml";
+        wantedBy = [ "system-manager.target" ];
+        before = [ "display-manager.service" ];
+        after = [ "cachyos-bootstrap.service" ];
+        wants = [ "cachyos-bootstrap.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = pkgs.writeShellScript "noctalia-greeter-config" ''
+            set -eu
+            state=/var/lib/noctalia-greeter
+            ${pkgs.coreutils}/bin/install -d -m 0750 -o greeter -g greeter "$state"
+            ${pkgs.coreutils}/bin/ln -sfn /etc/noctalia-greeter/greeter.toml "$state/greeter.toml"
+          '';
         };
       };
 
@@ -277,17 +274,6 @@ in
               TIMELINE_CREATE=no \
               TIMELINE_CLEANUP=yes
           '';
-        };
-      };
-    } // lib.optionalAttrs cfg.thyx.enable {
-      system-manager-fonts = {
-        description = "Refresh the font cache for the system-manager profile";
-        wantedBy = [ "system-manager.target" ];
-        before = [ "system-manager.target" ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          ExecStart = "${pkgs.fontconfig}/bin/fc-cache -f";
         };
       };
     };

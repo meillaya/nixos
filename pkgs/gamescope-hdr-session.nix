@@ -15,9 +15,9 @@
 # which starts a large first-run download while gamescope shows only a black
 # screen. Game HDR comes from the gamescope WSI layer, not Deck mode.
 #
-# SDDM lists the session from `share/wayland-sessions`; the module writes the
-# matching `SessionDir` override. Edit the connector below if the HDR monitor
-# moves to a different output.
+# greetd launches the session from `share/wayland-sessions`; Noctalia Greeter
+# lists it from the system-manager profile. Edit the connector below if the HDR
+# monitor moves to a different output.
 
 { lib, symlinkJoin, writeShellApplication, writeTextDir }:
 
@@ -25,7 +25,7 @@ let
   session = writeShellApplication {
     name = "gamescope-hdr-session";
     text = ''
-      # SDDM starts a Wayland session. Gamescope needs the DRM backend, and
+      # greetd starts a Wayland session. Gamescope needs the DRM backend, and
       # Steam is an X11 client, so drop the inherited display variables and the
       # Nix library path before taking over the output.
       unset DISPLAY XAUTHORITY WAYLAND_DISPLAY LD_LIBRARY_PATH LD_PRELOAD
@@ -33,9 +33,9 @@ let
       export XDG_CURRENT_DESKTOP=gamescope
       export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 
-      # SDDM's wayland-session.log is overwritten by the next session. Keep the
-      # gamescope output in its own file so a black screen can be diagnosed.
-      log="$HOME/.local/share/sddm/gamescope-hdr.log"
+      # Keep the gamescope output in its own file so a black screen can be
+      # diagnosed without reading another session's log.
+      log="$HOME/.local/share/gamescope-hdr.log"
       mkdir -p "$(dirname "$log")"
       exec >"$log" 2>&1
       printf 'gamescope-hdr-session %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"

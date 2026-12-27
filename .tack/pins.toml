@@ -16,10 +16,10 @@ systems = "nix-systems"
 [inputs.nix-systems]
 url = "github:nix-systems/default"
 
-# Held frozen at the rev this fleet ran on 2026-11-29. `tack update` will not
-# move a frozen pin; `tack update nixpkgs` will, deliberately. A nixpkgs move is
-# the one bump that needs a full `nix flake check` and a host reboot, so it is
-# kept behind an explicit command.
+# Held frozen on the 27.05 nixpkgs release. `tack update` will not move a frozen
+# pin; `tack update nixpkgs` will, deliberately. A nixpkgs move is the one bump
+# that needs a full `nix flake check` and a host reboot, so it is kept behind an
+# explicit command.
 [inputs.nixpkgs]
 url = "github:nixos/nixpkgs/nixos-unstable"
 frozen = true

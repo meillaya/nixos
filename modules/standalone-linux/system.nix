@@ -8,8 +8,9 @@
 # packages expect under /run/opengl-driver, the Nix settings that the
 # distribution's nix.conf includes, the 970 EVO data mount, the login account
 # and its shell, the PAM helper wrapper, and the OpenRGB system package. The
-# CachyOS pacman package set and the SDDM theme live in ./cachyos.nix. The
-# desktop and every user package stay with ./home-manager.nix.
+# CachyOS pacman package set and the greetd configuration live in
+# ./cachyos.nix. The desktop and every user package stay with
+# ./home-manager.nix.
 let
   caches = import ../../lib/nix-caches.nix;
 

@@ -63,13 +63,12 @@ assert hasPackages [ "ghostty" "obsidian" "noctalia" "luciole" "docker" "docker-
 assert packageName nixos.users.users.mei.shell == "nushell";
 # The shared Home Manager payload applies to the NixOS hosts too.
 assert nixos.home-manager.users.mei.home.activation ? fixSshConfigPermissions;
-# Zen Browser: Sine loads the pinned local AI Tab Groups mod on Linux only.
+# Zen Browser: Sine is the Linux mod manager; Tidy Tabs is gone.
 assert nixos.home-manager.users.mei.programs.zen-browser.profiles.meillaya.sine.enable;
 assert !(entropy.home-manager.users.mei.programs.zen-browser.profiles.meillaya.sine.enable);
-assert nixos.home-manager.users.mei.home.file ? "/home/mei/.config/zen/8lze40dp.Default Profile/chrome/sine-mods/ai-tabgroups-zenbrowser";
-assert
-  lib.hasInfix "ai-tabgroups-zenbrowser"
-  nixos.home-manager.users.mei.home.activation.zenAiTabGroups.data;
+assert !(nixos.home-manager.users.mei.home.file ? "/home/mei/.config/zen/8lze40dp.Default Profile/chrome/sine-mods/ai-tabgroups-zenbrowser");
+assert nixos.home-manager.users.mei.home.activation ? zenRemoveTidyTabs;
+assert lib.hasInfix "ai-tabgroups-zenbrowser" nixos.home-manager.users.mei.home.activation.zenRemoveTidyTabs.data;
 assert nixos.home-manager.users.mei.programs.zen-browser.profiles.meillaya.settings."browser.tabs.allow_transparent_browser" == false;
 assert lib.hasInfix "Managed by Nix" nixos.home-manager.users.mei.programs.zen-browser.profiles.meillaya.userContent;
 assert nixos.home-manager.users.mei.home.file ? "/home/mei/.config/zen/8lze40dp.Default Profile/chrome/userContent.css";
@@ -144,10 +143,18 @@ assert builtins.hasAttr "nix-store-layout" system.systemd.services;
 assert builtins.hasAttr "snapper-retention" system.systemd.services;
 assert !(lib.elem "linux-cachyos-lts" system.standalone.cachyos.packages);
 
-# Boot autologin starts Niri, but a session ends at the greeter so the
-# Gamescope HDR session can be chosen without editing SDDM config by hand.
-assert lib.hasInfix "Relogin=false" system.environment.etc."sddm.conf.d/10-gaming-autologin.conf".text;
-assert lib.hasInfix "SessionDir=/run/system-manager/sw/share/wayland-sessions" system.environment.etc."sddm.conf.d/20-gamescope-hdr.conf".text;
+# Boot autologin starts Niri once, then a session ends at the Noctalia
+# Greeter so the Gamescope HDR session can be chosen.
+assert system.environment.etc."greetd/config.toml".replaceExisting;
+assert lib.hasInfix "command = \"/usr/bin/noctalia-greeter-session\"" system.environment.etc."greetd/config.toml".text;
+assert lib.hasInfix "[initial_session]" system.environment.etc."greetd/config.toml".text;
+assert lib.hasInfix "command = \"/usr/bin/niri-session\"" system.environment.etc."greetd/config.toml".text;
+assert lib.hasInfix "user = \"mei\"" system.environment.etc."greetd/config.toml".text;
+assert lib.hasInfix "default = \"Niri\"" system.environment.etc."noctalia-greeter/greeter.toml".text;
+assert lib.hasInfix "default = \"mei\"" system.environment.etc."noctalia-greeter/greeter.toml".text;
+assert lib.hasInfix "theme = \"Adwaita\"" system.environment.etc."noctalia-greeter/greeter.toml".text;
+assert lib.any (rule: lib.hasInfix "display-manager.service" rule && lib.hasInfix "/usr/lib/systemd/system/greetd.service" rule) system.systemd.tmpfiles.rules;
+assert builtins.hasAttr "noctalia-greeter-config" system.systemd.services;
 assert lib.elem "lib32-gamescope" system.standalone.cachyos.packages;
 assert lib.any (package: package.name == "gamescope-hdr-session") system.environment.systemPackages;
 assert lib.hasInfix "Storage=persistent" system.environment.etc."systemd/journald.conf.d/99-gaming.conf".text;
@@ -174,9 +181,9 @@ assert lib.elem "winetricks" system.standalone.cachyos.packages;
 assert lib.elem "mangohud" system.standalone.cachyos.packages;
 assert lib.elem "gamemode" system.standalone.cachyos.packages;
 assert lib.elem "fish" system.standalone.cachyos.removePackages;
-assert system.standalone.cachyos.thyx.preset == "blush";
-assert lib.hasInfix "Current=thyx" system.environment.etc."sddm.conf.d/00-system-manager-theme.conf".text;
-assert lib.hasInfix "ThemeDir=/run/system-manager/sw/share/sddm/themes" system.environment.etc."sddm.conf.d/00-system-manager-theme.conf".text;
+assert lib.elem "sddm" system.standalone.cachyos.removePackages;
+assert lib.elem "greetd" system.standalone.cachyos.packages;
+assert lib.elem "noctalia-greeter" system.standalone.cachyos.packages;
 assert lib.hasInfix "i2c-dev" system.environment.etc."modules-load.d/i2c-dev.conf".text;
 assert builtins.hasAttr "udev/rules.d/60-openrgb.rules" system.environment.etc;
 assert builtins.hasAttr "systemd/user/app-steam@.service.d/10-system-manager-path.conf" system.environment.etc;
@@ -187,10 +194,10 @@ assert lib.hasInfix "Environment=PATH=/usr/local/sbin" system.environment.etc."s
 # host root, so the system ssh_config must not include the drop-in directory.
 assert !(lib.hasInfix "Include /etc/ssh/ssh_config.d" system.environment.etc."ssh/ssh_config".text);
 assert massive.home.file ? ".local/bin/steam";
-assert hasPackages [ "thyx" "openrgb" "nushell" ] system.environment.systemPackages;
+assert hasPackages [ "openrgb" "nushell" ] system.environment.systemPackages;
 assert hasPackages [ "hydralauncher" "game-trainer" "gaming-health" "cheat-engine" "luciole" ] massive.home.packages;
 assert massive.home.file ? ".local/share/applications/game-trainer.desktop";
-assert flake.packages.x86_64-linux ? thyx;
+assert !(flake.packages.x86_64-linux ? thyx);
 
 # Package policy still resolves the requested unfree packages.
 assert !(policyConfig ? allowBroken);

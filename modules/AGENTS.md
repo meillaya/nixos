@@ -15,7 +15,7 @@ modules/
 ├── darwin/         # low-level nix-darwin payload
 ├── shared/         # cross-platform Home Manager payload
 ├── linux/          # Linux Home Manager payload
-└── standalone-linux/ # Home Manager, system-manager, CachyOS, SDDM, OpenRGB
+└── standalone-linux/ # Home Manager, system-manager, CachyOS, greetd, OpenRGB
 ```
 
 ## COMPOSITION
@@ -65,8 +65,8 @@ NixOS modules using `config.distro.liveUser` instead of a literal identity.
 | `flake/dendritic.nix` | imports Den strict and `import-tree ../aspects` |
 | `flake/systems.nix` | `x86_64-linux`, `aarch64-darwin` |
 | `flake/apps.nix` | build/switch/update/clean apps and the zix app |
-| `flake/checks.nix` | per-system checks, including `agent-settings` and `thyx-theme` |
-| `flake/packages.nix` | `zix`, Excalidraw, `agent-settings`, and `thyx` packages |
+| `flake/checks.nix` | per-system checks, including `agent-settings` |
+| `flake/packages.nix` | `zix`, Excalidraw, and `agent-settings` packages |
 | `flake/system-manager.nix` | `systemConfigs.massive` |
 
 The ISO, installer, live, and installed modules live in `distro/` and have
@@ -84,10 +84,10 @@ their own flake outputs.
   it. `/etc/shells` on the standalone host must list the system-manager Nushell
   path for `pam_shells`.
 - `modules/standalone-linux/cachyos.nix` owns the pacman package bootstrap,
-  fish removal, snapper retention, SDDM theme, and SDDM autologin. `system.nix`
-  owns the coredump watcher, persistent journal, Nix generation expiry, locale
-  files, Docker log caps, and sysctl application. `openrgb.nix` owns the
-  OpenRGB system package and udev rules.
+  fish and SDDM removal, snapper retention, greetd configuration, and Niri
+  autologin. `system.nix` owns the coredump watcher, persistent journal, Nix
+  generation expiry, locale files, Docker log caps, and sysctl application.
+  `openrgb.nix` owns the OpenRGB system package and udev rules.
 
 ## ANTI-PATTERNS
 - No `_machine-authority`, intake JSON, enrollment scripts, or
