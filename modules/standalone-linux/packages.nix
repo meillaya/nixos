@@ -10,4 +10,6 @@ let
 in
 shared-packages ++ linux-packages ++ [
   pkgs.sops
+  # massive keeps the pinned Hydra build with the release sidecars.
+  (pkgs.callPackage ../../pkgs/hydralauncher.nix { })
 ]

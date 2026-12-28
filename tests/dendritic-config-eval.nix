@@ -81,14 +81,28 @@ assert lib.hasInfix "ai-tabgroups-zenbrowser" nixos.home-manager.users.mei.home.
 assert nixos.home-manager.users.mei.programs.zen-browser.profiles.meillaya.settings."browser.tabs.allow_transparent_browser" == false;
 assert lib.hasInfix "Managed by Nix" nixos.home-manager.users.mei.programs.zen-browser.profiles.meillaya.userContent;
 assert nixos.home-manager.users.mei.home.file ? "/home/mei/.config/zen/8lze40dp.Default Profile/chrome/userContent.css";
-# Rex is a cross-platform CLI through the to-users providers, and its personal
-# server is a systemd user unit, so only the Linux side turns that unit on.
+# Rex uses the official client on macOS and Rex Rune on Linux. The official
+# rex package supplies the Linux server unit, terminfo entry, and ssh guard.
 assert nixos.home-manager.users.mei.programs.rex.enable;
+assert nixos.home-manager.users.mei.programs.rex.package == null;
 assert nixos.home-manager.users.mei.services.rex.enable;
-assert packageName nixos.home-manager.users.mei.programs.rex.package == "rex";
+assert packageName nixos.home-manager.users.mei.services.rex.package == "rex";
+assert hasPackages [ "rex-rune" ] (
+  nixos.home-manager.users.mei.home.packages ++ nixos.environment.systemPackages
+);
+assert nixos.home-manager.users.mei.home.file ? ".terminfo/x/xterm-rex";
 assert entropy.home-manager.users.mei.programs.rex.enable;
+assert packageName entropy.home-manager.users.mei.programs.rex.package == "rex";
 assert !entropy.home-manager.users.mei.services.rex.enable;
-assert !(massive.programs ? rex);
+assert !(hasPackages [ "rex-rune" ] (
+  entropy.home-manager.users.mei.home.packages ++ entropy.environment.systemPackages
+));
+assert massive.programs.rex.enable;
+assert massive.programs.rex.package == null;
+assert massive.services.rex.enable;
+assert packageName massive.services.rex.package == "rex";
+assert hasPackages [ "rex-rune" ] massive.home.packages;
+assert massive.home.file ? ".terminfo/x/xterm-rex";
 # Memoria runs on the Linux workstations and the standalone host, with the
 # fork settings declared in modules/aspects/memoria.nix.
 assert nixos.home-manager.users.mei.programs.hex.enable;
@@ -98,6 +112,25 @@ assert nixos.home-manager.users.mei.programs.hex.settings."dictation_processing.
 assert massive.programs.hex.enable;
 assert massive.programs.hex.settings."insertion.enabled";
 assert !(entropy.home-manager.users.mei.programs ? hex);
+# Zellij loads the same custom Catppuccin Mocha configuration everywhere.
+assert nixos.home-manager.users.mei.programs.zellij.enable;
+assert nixos.home-manager.users.mei.programs.zellij.settings.theme == "catppuccin-mocha";
+assert lib.hasInfix "keybinds preset=\"default\"" nixos.home-manager.users.mei.programs.zellij.extraConfig;
+assert nixos.home-manager.users.mei.programs.zellij.layouts ? main;
+assert nixos.home-manager.users.mei.programs.zellij.layouts ? dev;
+assert nixos.home-manager.users.mei.programs.zellij.layouts ? monitor;
+assert entropy.home-manager.users.mei.programs.zellij.enable;
+assert entropy.home-manager.users.mei.programs.zellij.settings.copy_command == "pbcopy";
+assert massive.programs.zellij.enable;
+assert massive.programs.zellij.settings.default_layout == "main";
+assert lib.hasInfix "zellij:tab-bar" massive.programs.zellij.layouts.main;
+# NixOS Ghostty uses the same Catppuccin Mocha config as the standalone host.
+assert lib.hasInfix "theme = Catppuccin Mocha" (
+  nixos.home-manager.users.mei.home.file.".config/ghostty/config".text
+);
+assert lib.hasInfix "theme = Catppuccin Mocha" (
+  nixos.home-manager.users.mei.home.file.".config/ghostty/config.ghostty".text
+);
 # Steam comes from the local DMG package because nixpkgs' steam is Linux only.
 assert hasPackages [ "steam" ] (
   entropy.home-manager.users.mei.home.packages ++ entropy.environment.systemPackages
@@ -215,6 +248,10 @@ assert lib.hasInfix "Environment=PATH=/usr/local/sbin" system.environment.etc."s
 assert !(lib.hasInfix "Include /etc/ssh/ssh_config.d" system.environment.etc."ssh/ssh_config".text);
 assert massive.home.file ? ".local/bin/steam";
 assert hasPackages [ "openrgb" "nushell" ] system.environment.systemPackages;
+# NixOS hosts take Hydra from nixpkgs; massive keeps the pinned Hydra build.
+assert lib.any (
+  p: packageName p == "hydralauncher" && p.version == policyLinuxPkgs.hydralauncher.version
+) nixos.home-manager.users.mei.home.packages;
 assert hasPackages [ "hydralauncher" "game-trainer" "gaming-health" "cheat-engine" "luciole" ] massive.home.packages;
 assert builtins.hasAttr "rubylight" massive.systemd.user.services;
 assert hasPackages [ "rubylight" "nightjar-desktop" ] massive.home.packages;

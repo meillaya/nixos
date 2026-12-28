@@ -7,7 +7,7 @@
     username = user.identity.name;
     homeDirectory = user.identity.home;
     packages = pkgs.callPackage ./packages.nix {};
-    file = (import ./files.nix { homeDirectory = user.identity.home; }) // {
+    file = (import ./files.nix { inherit pkgs; homeDirectory = user.identity.home; }) // {
       # The NixOS workstations show the NixOS snowflake. The shared profile
       # keeps Snoopy for macOS, and massive stays on Snoopy through that shared
       # profile; only this NixOS payload forces the Linux config.

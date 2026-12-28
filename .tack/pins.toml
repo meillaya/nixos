@@ -95,7 +95,8 @@ url = "github:fzakaria/nixpkgs-multiverse"
 # Rex, the terminal multiplexer from Superlogical. The channel tarball is a
 # self-contained flake with a prebuilt release binary for each system; the lock
 # stores the immutable release URL its redirect names. The macOS host uses the
-# CLI, and the NixOS workstations also run the personal server.
+# official client, and the Linux hosts run the official server and use Rex Rune
+# as their client.
 [inputs.rex]
 url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz"
 
@@ -108,3 +109,12 @@ home-manager = "home-manager"
 [inputs.hydra]
 url = "github:hydralauncher/hydra"
 type = "fetch"
+
+# Rex Rune, the native Linux client for Rex. Its flake keeps its own nixpkgs
+# pin because it builds with newer Rust and Zig than the fleet pin provides;
+# the rex-rune Cachix cache matches that derivation.
+[inputs.rex-rune]
+url = "github:shuv1337/rex-rune/v0.24.0"
+# The flake's own nixpkgs lock matches the Cachix cache; following ours changes
+# the derivation hash and forces a source build.
+exclude_follow = [ "nixpkgs" ]

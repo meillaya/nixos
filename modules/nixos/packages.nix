@@ -36,6 +36,9 @@ shared-packages ++ linux-packages ++ [
   ++ lib.optionals (stdenv.hostPlatform.system == "x86_64-linux") [
   # Generic Linux keeps gaming launchers host-managed; NixOS owns Heroic.
   heroic
+  # NixOS takes Hydra from nixpkgs so switches do not compile the pinned
+  # main-branch client.
+  hydralauncher
 ]
   ++ lib.optionals (lib.meta.availableOn stdenv.hostPlatform google-chrome) [
   # Other utilities

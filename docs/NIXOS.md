@@ -72,6 +72,7 @@ den.aspects.linux-platform.includes = [
   den.aspects.desktop-media
   den.aspects.x86-hardware
   den.aspects.rex
+  den.aspects.zellij
 ];
 ```
 
@@ -285,7 +286,8 @@ directories as well, because nh calls `sudo` by name.
 ## The macOS host
 
 `entropy` composes `darwin-platform` (`shared-policy`, `darwin-base`,
-`nix-plist-manager`, `sops`, `darwin-home`, `rex`) with `darwin-dock`.
+`nix-plist-manager`, `sops`, `darwin-home`, `rex`, `zellij`) with
+`darwin-dock`.
 
 - `modules/darwin/base.nix` sets the Nix settings (automatic store optimisation,
   free-space thresholds, the shared caches, weekly garbage collection), enables
@@ -497,17 +499,18 @@ existing container to change its log driver.
 
 ### Gaming
 
-Game launchers stay host-native. Steam and Heroic come from CachyOS. Hydra is
-built in `pkgs/hydralauncher.nix` from the main branch source pinned as the
-tack `hydra` input. The build takes the prebuilt helper files from the v5.0.4
-release package: Legendary, the Epic prerequisite runner, 7-Zip, the overlay
-libraries and the save-stats parser. The wrapper clears `LD_LIBRARY_PATH` and
-`LD_PRELOAD` and points Hydra at the Nix Python for its bundled `umu-run`.
-Games launched from Hydra keep the `PROTONPATH` from its settings and use the
-host graphics stack.
+Game launchers stay host-native. Steam and Heroic come from CachyOS. NixOS
+hosts take Hydra from nixpkgs so a switch does not compile the pinned Rust
+client. On massive, Hydra is built in `pkgs/hydralauncher.nix` from the main
+branch source pinned as the tack `hydra` input. The build takes the prebuilt
+helper files from the v5.0.4 release package: Legendary, the Epic prerequisite
+runner, 7-Zip, the overlay libraries and the save-stats parser. The wrapper
+clears `LD_LIBRARY_PATH` and `LD_PRELOAD` and points Hydra at the Nix Python
+for its bundled `umu-run`. Games launched from Hydra keep the `PROTONPATH`
+from its settings and use the host graphics stack.
 
-Run `tack update hydra` to move the source pin. The sidecar release and hash in
-`pkgs/hydralauncher.nix` move with a new upstream release.
+On massive, run `tack update hydra` to move the source pin. The sidecar release
+and hash in `pkgs/hydralauncher.nix` move with a new upstream release.
 
 ```bash
 pid=$(pgrep -f 'LOP-Win64-Shipping.exe' | head -1)
@@ -629,10 +632,16 @@ through the manifest.
   `xdg-terminal-exec` for terminal actions. NixOS enables gvfs for Trash and
   network locations.
 - Rex comes from the `rex` flake input through `modules/aspects/rex.nix`. The
-  prebuilt release binary installs on the NixOS workstations and the Mac with
-  its terminfo entry and the ssh guard that keeps `TERM=xterm-rex` off hosts
-  that lack the entry. The NixOS workstations run the personal server as a
-  systemd user unit; the Rex app owns the server on macOS.
+  Mac gets the official rex client with its terminfo entry and ssh guard.
+  The Linux hosts use Rex Rune from the `rex-rune` pin as their client, keep
+  the terminfo entry and ssh guard from the official package, and run the
+  personal Rex server as a systemd user unit. The Rex app owns the server on
+  macOS.
+- Zellij comes from `modules/aspects/zellij.nix`, which enables the Home
+  Manager module on every host with Catppuccin Mocha, Nushell, custom layouts,
+  and a keymap layered over the default preset.
+- NixOS Ghostty loads the same Catppuccin Mocha configuration as the
+  standalone host, with `nu --login` as its shell.
 - Steam is a local DMG package from `pkgs/steam.nix` because nixpkgs' `steam`
   is the Linux FHS wrapper. The signed bootstrap downloads the full client
   into `~/Library/Application Support/Steam` on first launch.

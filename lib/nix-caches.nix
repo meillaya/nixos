@@ -7,6 +7,9 @@
     # tack 2.x is newer than the frozen nixpkgs pin, so the updater builds it
     # from the flake pin. Its release cache keeps that from being a Rust build.
     "https://cache.manic.systems"
+    # Rex Rune is built from source without its cache. The flake keeps its own
+    # nixpkgs pin, so the cache matches the package derivation.
+    "https://rex-rune.cachix.org"
   ];
 
   trustedPublicKeys = [
@@ -15,5 +18,6 @@
     "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
     # cache.manic.systems, the tack release cache (same entry as above).
     "cache.manic.systems-1:s6OZanN8Us8vRi0jVivP3qlMn0cYHBjBALKrNe5nH8s="
+    "rex-rune.cachix.org-1:a4YAUumUdnqntmKL5x1x7tg5v6JQ7Th2S8oBIZlO71E="
   ];
 }

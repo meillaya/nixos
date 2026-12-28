@@ -12,6 +12,8 @@
         den.aspects.nightjar
         den.aspects.desktop-media
         den.aspects.memoria
+        den.aspects.rex
+        den.aspects.zellij
       ];
       homeManager = import ../standalone-linux/home-manager.nix {
         inherit inputs;

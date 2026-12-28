@@ -1,25 +1,57 @@
-# Rex, the terminal multiplexer from Superlogical. The rex pin packages the
-# published release binary for each system and provides a Home Manager module.
-# The module installs the CLI, the xterm-rex terminfo entry, and the ssh guard
-# that keeps TERM=xterm-rex from reaching hosts without that entry.
+# Rex, the terminal multiplexer from Superlogical. The official rex pin
+# supplies the server on Linux and the official client on macOS. The Linux
+# hosts use Rex Rune as their client and run the official rex package behind
+# their systemd user service. The upstream Home Manager module owns the
+# service, terminfo entry, and ssh guard, while this aspect selects the client
+# package per platform.
 #
-# This aspect uses the to-users provider route, so the NixOS workstations and
-# the macOS host install it through their users' Home Manager profiles.
-#
-# The NixOS workstations also run the personal server as a systemd user unit,
-# the same server `rex server install` sets up on a distribution. On macOS the
-# Rex app owns the server, and the module fails evaluation if services.rex is
-# enabled there, so the server option stays off on that platform.
+# This aspect uses both routes: the to-users provider supplies the NixOS and
+# macOS users, and the direct payload supplies the standalone massive home.
 { inputs, ... }:
 let
-  module = { pkgs, ... }: {
-    imports = [ inputs.rex.homeManagerModules.default ];
+  module =
+    { config, pkgs, lib, ... }:
+    let
+      isLinux = pkgs.stdenv.hostPlatform.isLinux;
+      system = pkgs.stdenv.hostPlatform.system;
+      rexPackage = inputs.rex.packages.${system}.rex;
+    in
+    {
+      imports = [ inputs.rex.homeManagerModules.default ];
 
-    programs.rex.enable = true;
+      programs.rex = {
+        enable = true;
+        package = if isLinux then null else rexPackage;
+      };
 
-    services.rex.enable = pkgs.stdenv.hostPlatform.isLinux;
-  };
+      services.rex = {
+        enable = isLinux;
+        package = rexPackage;
+      };
+
+      # The module only writes Rex's terminfo entry and ssh guard while
+      # programs.rex.package is set. Linux keeps both from the server package
+      # without putting the official CLI on PATH beside Rex Rune.
+      home.file = lib.mkIf isLinux {
+        ".terminfo/x/xterm-rex".source = "${rexPackage}/share/terminfo/x/xterm-rex";
+        ".terminfo/78/xterm-rex".source = "${rexPackage}/share/terminfo/x/xterm-rex";
+        ".terminfo/r/rex".source = "${rexPackage}/share/terminfo/r/rex";
+        ".terminfo/72/rex".source = "${rexPackage}/share/terminfo/r/rex";
+      };
+
+      programs.ssh.includes = lib.mkIf isLinux [
+        "${config.home.homeDirectory}/.config/rex/ssh_config"
+        "${rexPackage}/share/rex/ssh_config.d/50-rex.conf"
+      ];
+
+      home.packages = lib.optionals isLinux [
+        inputs.rex-rune.packages.${system}.default
+      ];
+    };
 in
 {
-  den.aspects.rex.provides.to-users.homeManager = module;
+  den.aspects.rex = {
+    provides.to-users.homeManager = module;
+    homeManager = module;
+  };
 }

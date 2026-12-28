@@ -16,6 +16,7 @@
     "nixpkgs": "github:nixos/nixpkgs/nixos-unstable",
     "noctalia": "github:noctalia-dev/noctalia/v5.7.0",
     "rex": "https://pkgs.superlogical.com/rex/nix/stable.tar.gz",
+    "rex-rune": "github:shuv1337/rex-rune/v0.24.0",
     "sops-nix": "github:Mic92/sops-nix",
     "spicetify-nix": "github:Gerg-L/spicetify-nix",
     "system-manager": "github:numtide/system-manager",
@@ -161,6 +162,15 @@
     "url": "https://pkgs.superlogical.com/rex/nix/stable/1.0.1.tar.gz",
     "narHash": "sha256-XsMHbwTwIsvGv53ffvOh1uXjt6u3FiDJWQxrCCQEXO0=",
     "lastModified": 1796314905
+  },
+  "rex-rune": {
+    "type": "github",
+    "owner": "shuv1337",
+    "repo": "rex-rune",
+    "rev": "a44db8e9b59ce5968d441b4bdb237072507f92a5",
+    "narHash": "sha256-7FOQWUC00/dWdmBV1vtbDGH5Tsv9GC3Gp7jEQWJWpxQ=",
+    "lastModified": 1798256548,
+    "public": true
   },
   "sops-nix": {
     "type": "github",
