@@ -67,6 +67,7 @@ binds {
     Super+ALT+L hotkey-overlay-title="Lock Screen" { spawn-sh "noctalia msg screen-lock"; }
     Super+ALT+T hotkey-overlay-title="Game Trainer" { spawn "game-trainer"; }
     Super+ALT+D repeat=false hotkey-overlay-title="Dictate: Memoria" { spawn-sh "memoria dictation toggle"; }
+    ALT+SPACE repeat=false hotkey-overlay-title="Dictate: Memoria" { spawn-sh "memoria dictation toggle"; }
 
     // ─── Media / Audio ───
     XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "noctalia msg volume-up"; }

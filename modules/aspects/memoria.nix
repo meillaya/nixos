@@ -15,10 +15,14 @@ let
       programs.hex = {
         enable = true;
         autostart = true;
-        model = "parakeet_v3";
+        model = "parakeet_unified_en";
         installModel = true;
 
         settings = {
+          # niri fires the dictation command on key press only, so use press
+          # once to start and press again to stop.
+          "shortcut_mode" = "toggle";
+
           # Deterministic rules from the Memoria fork.
           "dictation_processing.rules.enabled" = true;
           "dictation_processing.rules.commands" = true;
