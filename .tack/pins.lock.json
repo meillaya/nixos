@@ -98,9 +98,9 @@
     "type": "github",
     "owner": "noctalia-dev",
     "repo": "luciole",
-    "rev": "c719bd8dcf5864f22b6d41f3c4327ea5089d34e3",
-    "narHash": "sha256-Q9YuEz3475qRn6ujhOU4kKJ4ap49mVWTBQv8A2D5DsA=",
-    "lastModified": 1798301977,
+    "rev": "d664822f8de220b2b9262e0adf960dabed0460b1",
+    "narHash": "sha256-ce6qI5kSgEwhtVjfm6Hf9IRg2iPSXB5HSNiNTEXI/gY=",
+    "lastModified": 1798345921,
     "public": true
   },
   "memoria": {
@@ -116,9 +116,9 @@
     "type": "github",
     "owner": "fzakaria",
     "repo": "nixpkgs-multiverse",
-    "rev": "76f03672978c3c72a999beccdb9eec58f193b871",
-    "narHash": "sha256-8UYHLDzfqVEJOHIabhyc3uogPWJyYJRstM+731gp9eo=",
-    "lastModified": 1798223732,
+    "rev": "7fb692e2110f6d78b4352cd54eb09ae1144736db",
+    "narHash": "sha256-trNCjHJeLqbkOPYIt8XCPU6MWOEjsvU0fjj6cVBmXFM=",
+    "lastModified": 1798386882,
     "public": true
   },
   "nix-plist-manager": {
@@ -175,9 +175,9 @@
     "type": "github",
     "owner": "Gerg-L",
     "repo": "spicetify-nix",
-    "rev": "67e42004ace9d2f0b7ced130b0ee7ffd40ea88a9",
-    "narHash": "sha256-SSC3MIplF+aBU1MxF87WZVmNolPAfC3zJ1uSGX0pKBE=",
-    "lastModified": 1797760855,
+    "rev": "b2b934c6e904ef3dfb7096f5f3be625f5fe579f5",
+    "narHash": "sha256-G25JXSMhw4XQcTREh7YWob7jAt6KvJ2tV8obz+8WPeQ=",
+    "lastModified": 1798369371,
     "public": true
   },
   "system-manager": {
