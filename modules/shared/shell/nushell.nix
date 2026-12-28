@@ -2,6 +2,7 @@
 let
   # The profile directory always holds the current generation's session file.
   sessionVars = "${config.home.profileDirectory}/etc/profile.d/hm-session-vars.sh";
+  profileBin = "${config.home.profileDirectory}/bin";
 in
 {
   # Nushell is the interactive login shell. Bash remains the fallback for
@@ -76,8 +77,11 @@ in
       # host keeps its system profile in /run/system-manager/sw/bin, and the
       # foreign distros put sudo and run0 in /usr/bin. IDE terminals, TTY
       # logins, and sandboxes all hand Nushell a reduced environment, so the
-      # three directories are listed here instead of inherited.
+      # three directories are listed here instead of inherited. Tern's shell
+      # panes likewise need the Home Manager profile directory explicitly for
+      # user packages such as omp.
       $env.PATH = ([
+        "${profileBin}"
         ($env.HOME | path join ".nix-profile/bin")
         "/run/current-system/sw/bin"
         "/nix/var/nix/profiles/default/bin"
