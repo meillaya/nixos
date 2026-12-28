@@ -40,6 +40,8 @@ for path in \
   $a/mei.nix \
   $a/nixos-base.nix \
   $a/niri.nix \
+  $a/nightjar.nix \
+  $a/rubylight.nix \
   $a/desktop-media.nix \
   $a/linux-desktop.nix \
   $a/sops.nix \
@@ -47,12 +49,17 @@ for path in \
   modules/standalone-linux/bootstrap-nix-subvolume.sh \
   modules/standalone-linux/system.nix \
   modules/standalone-linux/cachyos.nix \
+  modules/standalone-linux/nightjar.nix \
   modules/standalone-linux/openrgb.nix \
+  modules/standalone-linux/rubylight.nix \
   pkgs/hydralauncher.nix \
   pkgs/game-trainer.nix \
   pkgs/game-trainer.sh \
   pkgs/gaming-health.nix \
   pkgs/cheat-engine.nix \
+  pkgs/nightjar.nix \
+  pkgs/nightjar-macos.nix \
+  pkgs/rubylight.nix \
   distro/flake.nix \
   distro/modules/identity.nix \
   distro/modules/base.nix \
@@ -80,6 +87,8 @@ for retired in \
   modules/aspects/distro-role.nix \
   modules/distro \
   pkgs/distro-installer.nix \
+  pkgs/gamescope-hdr-session.nix \
+  pkgs/hydralauncher-fhs.nix \
   scripts/distro \
   tests/installer-disk-vm.nix \
   modules/aspects/_machine-authority \

@@ -53,6 +53,14 @@ let
   };
 
   overlays = [ ghosttyBinOverlay rustSystemLibsOverlay ] ++ (
+    # pkgs/hydralauncher.nix builds Hydra from the tack `hydra` input.
+    # The source path reaches callPackage as an ordinary package-set argument.
+    [
+      (_final: _prev: {
+        hydraSource = inputs.hydra;
+      })
+    ]
+  ) ++ (
     let
       pins = builtins.fromJSON (builtins.readFile ../zix/managed/pins.json);
     in

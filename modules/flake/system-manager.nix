@@ -38,7 +38,9 @@ in
         standalone.homeDirectory = home.homeDirectory;
         standalone.dataDisk.enable = true;
         standalone.cachyos.enable = true;
+        standalone.nightjar.enable = true;
         standalone.openrgb.enable = true;
+        standalone.rubylight.enable = true;
       }
     ];
   };

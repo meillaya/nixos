@@ -60,6 +60,15 @@ assert nixos.networking.networkmanager.enable;
 assert hasPackages [ "ghostty" "obsidian" "noctalia" "luciole" "docker" "docker-compose" ] (
   nixos.home-manager.users.mei.home.packages ++ nixos.environment.systemPackages
 );
+# Rubylight is the streaming host on every Linux host; Nightjar is the client
+# on Linux and macOS.
+assert hasPackages [ "rubylight" "nightjar-desktop" ] (
+  nixos.home-manager.users.mei.home.packages ++ nixos.environment.systemPackages
+);
+assert builtins.hasAttr "rubylight" nixos.home-manager.users.mei.systemd.user.services;
+assert lib.elem "uhid" nixos.boot.kernelModules;
+assert lib.elem 47984 nixos.networking.firewall.allowedTCPPorts;
+assert lib.any (range: range.from == 47998 && range.to == 48010) nixos.networking.firewall.allowedUDPPortRanges;
 assert packageName nixos.users.users.mei.shell == "nushell";
 # The shared Home Manager payload applies to the NixOS hosts too.
 assert nixos.home-manager.users.mei.home.activation ? fixSshConfigPermissions;
@@ -95,6 +104,9 @@ assert hasPackages [ "steam" ] (
 );
 # Docker is the CLI plus compose everywhere; the Mac adds colima for its VM.
 assert hasPackages [ "docker" "docker-compose" "colima" ] (
+  entropy.home-manager.users.mei.home.packages ++ entropy.environment.systemPackages
+);
+assert hasPackages [ "nightjar-desktop" ] (
   entropy.home-manager.users.mei.home.packages ++ entropy.environment.systemPackages
 );
 # The NixOS hosts already provide the PAM helper wrapper that Nix-built
@@ -152,8 +164,7 @@ assert builtins.hasAttr "nix-store-layout" system.systemd.services;
 assert builtins.hasAttr "snapper-retention" system.systemd.services;
 assert !(lib.elem "linux-cachyos-lts" system.standalone.cachyos.packages);
 
-# Boot autologin starts Niri once, then a session ends at the Noctalia
-# Greeter so the Gamescope HDR session can be chosen.
+# Boot autologin starts Niri once, then a session ends at the Noctalia Greeter.
 assert system.environment.etc."greetd/config.toml".replaceExisting;
 assert lib.hasInfix "command = \"/usr/bin/noctalia-greeter-session\"" system.environment.etc."greetd/config.toml".text;
 assert lib.hasInfix "[initial_session]" system.environment.etc."greetd/config.toml".text;
@@ -165,7 +176,7 @@ assert lib.hasInfix "theme = \"Adwaita\"" system.environment.etc."noctalia-greet
 assert lib.any (rule: lib.hasInfix "display-manager.service" rule && lib.hasInfix "/usr/lib/systemd/system/greetd.service" rule) system.systemd.tmpfiles.rules;
 assert builtins.hasAttr "noctalia-greeter-config" system.systemd.services;
 assert lib.elem "lib32-gamescope" system.standalone.cachyos.packages;
-assert lib.any (package: package.name == "gamescope-hdr-session") system.environment.systemPackages;
+assert !(lib.any (package: package.name == "gamescope-hdr-session") system.environment.systemPackages);
 assert lib.hasInfix "Storage=persistent" system.environment.etc."systemd/journald.conf.d/99-gaming.conf".text;
 assert lib.hasInfix "kernel.yama.ptrace_scope = 0" system.environment.etc."sysctl.d/99-gaming-ptrace.conf".text;
 assert lib.any (mount: mount.where == "/mnt/970" && mount.what == "LABEL=970EVO") system.systemd.mounts;
@@ -205,6 +216,13 @@ assert !(lib.hasInfix "Include /etc/ssh/ssh_config.d" system.environment.etc."ss
 assert massive.home.file ? ".local/bin/steam";
 assert hasPackages [ "openrgb" "nushell" ] system.environment.systemPackages;
 assert hasPackages [ "hydralauncher" "game-trainer" "gaming-health" "cheat-engine" "luciole" ] massive.home.packages;
+assert builtins.hasAttr "rubylight" massive.systemd.user.services;
+assert hasPackages [ "rubylight" "nightjar-desktop" ] massive.home.packages;
+assert builtins.hasAttr "rubylight-udev-reload" system.systemd.services;
+assert builtins.hasAttr "rubylight-firewall" system.systemd.services;
+assert builtins.hasAttr "nightjar-udev-reload" system.systemd.services;
+assert system.standalone.rubylight.enable;
+assert system.standalone.nightjar.enable;
 assert massive.home.file ? ".local/share/applications/game-trainer.desktop";
 assert !(flake.packages.x86_64-linux ? thyx);
 

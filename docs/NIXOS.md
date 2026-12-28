@@ -315,7 +315,7 @@ the system state that Home Manager cannot reach on a foreign distribution.
 ### The system-manager layer
 
 `systemConfigs.massive` is built from `modules/standalone-linux/system.nix`,
-`cachyos.nix`, and `openrgb.nix`. It owns:
+`cachyos.nix`, `nightjar.nix`, `openrgb.nix`, and `rubylight.nix`. It owns:
 
 - the static hostname, applied to the file, the kernel, and systemd-hostnamed;
 - `tailscaled` from nixpkgs, on the distribution's socket and state paths;
@@ -335,8 +335,9 @@ the system state that Home Manager cannot reach on a foreign distribution.
 - the greetd configuration, Noctalia Greeter packages, and display-manager
   alias to its unit;
 - OpenRGB with generated udev rules and `i2c-dev`;
-- a Steam PATH drop-in, the gaming autologin and journal settings, and the
-  Gamescope HDR session;
+- a Steam PATH drop-in, the gaming autologin and journal settings, the
+  Rubylight kernel, udev and ufw reconciliation, and the Nightjar controller
+  udev rule;
 - Docker's log rotation and a monthly system-manager generation expiry.
 
 Apply it from the repository root:
@@ -357,8 +358,8 @@ the tmpfiles rule itself and a reboot creates the symlink. Home Manager's
 A GPU reset can kill the compositor. `amdgpu-coredump` reads the kernel dump
 from `/sys/class/devcoredump` and writes it under `/var/lib/amdgpu-coredump`.
 The journal is persistent and capped at 1 GB. greetd autologins Niri at boot;
-when a session ends it returns to the Noctalia Greeter, so the Gamescope HDR
-session can be selected. A GPU reset therefore costs one login.
+when a session ends it returns to the Noctalia Greeter. A GPU reset therefore
+costs one login.
 
 ### Home Manager on massive
 
@@ -497,9 +498,16 @@ existing container to change its log driver.
 ### Gaming
 
 Game launchers stay host-native. Steam and Heroic come from CachyOS. Hydra is
-the pinned Nix AppImage extracted and run on the host, with its
-`resources/umu-run` helper pointed at the host `umu-launcher`, so games use the
-host Vulkan driver instead of the Nix Mesa tree.
+built in `pkgs/hydralauncher.nix` from the main branch source pinned as the
+tack `hydra` input. The build takes the prebuilt helper files from the v5.0.4
+release package: Legendary, the Epic prerequisite runner, 7-Zip, the overlay
+libraries and the save-stats parser. The wrapper clears `LD_LIBRARY_PATH` and
+`LD_PRELOAD` and points Hydra at the Nix Python for its bundled `umu-run`.
+Games launched from Hydra keep the `PROTONPATH` from its settings and use the
+host graphics stack.
+
+Run `tack update hydra` to move the source pin. The sidecar release and hash in
+`pkgs/hydralauncher.nix` move with a new upstream release.
 
 ```bash
 pid=$(pgrep -f 'LOP-Win64-Shipping.exe' | head -1)
@@ -530,40 +538,30 @@ from the pre-update Limine entry before trying again.
 Trainers and Cheat Engine are for single-player offline games. Online and
 anti-cheat games are not supported.
 
-### HDR output
+## Game streaming
 
-The Dell S3422DWG on this host is an HDR10 panel. Its EDID advertises the SMPTE
-ST 2084 EOTF and HDR static metadata, so the monitor accepts HDR10 over
-DisplayPort. Niri 26.04 has no HDR output and no color management, which means
-the normal desktop and every Niri application stay SDR.
+`modules/aspects/rubylight.nix` installs the Rubylight host on every Linux
+host, and `modules/aspects/nightjar.nix` installs the Nightjar client on the
+Linux hosts and the Mac. Rubylight runs as a systemd user service and starts
+with the graphical session. The Niri startup hook imports `WAYLAND_DISPLAY`
+and the other session variables into the user manager and restarts the service
+once the compositor is ready.
 
-`pkgs/gamescope-hdr-session.nix` adds a `Gamescope HDR` session to the login
-screen. It hands the monitor to the host gamescope with `--backend drm`,
-`--hdr-enabled`, and `--hdr-itm-enabled`, then starts the host Steam in Big
-Picture. The session exports the variables that let games see HDR:
+NixOS opens TCP 47984, 47989, 47990 and 48010, UDP 47998 through 48010, and
+UDP 5353 for mDNS discovery. On `massive`, the `rubylight-firewall` unit adds
+the same rules to ufw when ufw is active, and the `rubylight-udev-reload` unit
+loads `uinput` and `uhid` and reloads the udev rules. The unit omits upstream's
+`--service-stop-source systemd` flag because that path calls
+`/usr/bin/systemctl`, which NixOS does not provide; the pre-login boot target
+is not used here.
 
-```bash
-ENABLE_GAMESCOPE_WSI=1
-DXVK_HDR=1
-STEAM_GAMESCOPE_HDR_SUPPORTED=1
-STEAM_GAMESCOPE_FORCE_HDR_DEFAULT=1
-STEAM_GAMESCOPE_FORCE_OUTPUT_TO_HDR10PQ_DEFAULT=1
-STEAM_GAMESCOPE_COLOR_MANAGED=1
-```
-
-To use it, log out, pick `Gamescope HDR` at the Noctalia Greeter, and open a
-game that has an HDR option. Games that support HDR detect it through DXGI and
-the gamescope WSI layer; other Vulkan applications launched from that session
-share the layer. Enable the monitor's HDR preset in its OSD if it is not
-automatic. The session drives the `DP-1` connector; edit the package if the
-monitor moves to another output. It writes gamescope output to
-`~/.local/share/gamescope-hdr.log`; use that file when the screen stays black.
-Steam runs as normal Big Picture, not the Steam Deck client, because the Deck
-flags switch the shared client to a beta branch and start a large first-run
-download while gamescope shows a black screen.
-
-HDR is limited to that session. Applications in a Niri session cannot use HDR
-until Niri implements color management.
+Open `https://localhost:47990` on the host, set a password, then pair a device
+from the console with the PIN Nightjar shows. Nightjar keeps its settings in
+`~/.config/nightjar` on Linux and `~/Library/Application Support/Nightjar` on
+macOS. Rubylight keeps settings and pairings in `~/.config/rubylight` and
+`~/.local/share/rubylight`. In-app updates stay off: the Rubylight package
+leaves out its release-package marker, so update `pkgs/rubylight.nix` and
+`pkgs/nightjar.nix` with the flake.
 
 ## The desktop session
 
@@ -888,8 +886,6 @@ The agent rules live in `agent-settings.nix` and are rendered by
   then works.
 - Nix flake evaluation reads tracked files only. Stage new files before
   building.
-- HDR is only available in the Gamescope HDR session. Niri has no HDR output or
-  color management, so the normal desktop stays SDR.
 - macOS app bundle appearance and the first Darwin activation are checked by
   hand; the darwin-uninstaller is disabled until its manual renderer matches
   nix-darwin.

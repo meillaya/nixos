@@ -6,6 +6,7 @@
     "flake-parts": "github:hercules-ci/flake-parts",
     "helium": "github:AlvaroParker/helium-nix",
     "home-manager": "github:nix-community/home-manager",
+    "hydra": "github:hydralauncher/hydra",
     "import-tree": "github:vic/import-tree",
     "luciole": "github:noctalia-dev/luciole",
     "memoria": "github:meillaya/memoria",
@@ -71,6 +72,19 @@
     "rev": "54f903fdaaf5d5720ed36706fe75332af69eb793",
     "narHash": "sha256-J1iQ1QMnkFwZFXnlPt2t3Qx7TsGjw08/0L3QMqNt+Wg=",
     "lastModified": 1795748630
+  },
+  "hydra": {
+    "type": "github",
+    "owner": "hydralauncher",
+    "repo": "hydra",
+    "rev": "303da97707ed7413d9a2f35914dc8fe77c089f77",
+    "narHash": "sha256-fLY8q1MVCAnRwyLGfwD2MLDVB0w5/FtXTBG4BSvNWNs=",
+    "lastModified": 1798340111,
+    "archive": {
+      "hash": "sha256-TFIwd0PE9FlTmxT2kZLbZMXR9lcRueH6jYJcKbkkxP0=",
+      "outHash": "sha256-0QbMoR9gPz/OxMasj45alqKRC2jS5nSgcR2I4xm5RAc="
+    },
+    "public": true
   },
   "import-tree": {
     "type": "github",

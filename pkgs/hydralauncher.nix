@@ -1,83 +1,204 @@
-# Hydra with host graphics and host umu-launcher.
-#
-# Hydra is an Electron AppImage. The nixpkgs package normally wraps it in
-# buildFHSEnv, which hides the CachyOS /usr and makes the bundled game launch
-# path use the Nix Mesa tree. That version skew is not acceptable for games, so
-# this package runs the extracted AppImage directly on the host. The only patch
-# is the umu-run helper: it execs the host umu-launcher so games use the host
-# Vulkan driver and the same runtime as Steam and Heroic.
-#
-# The previous FHS package is kept in hydralauncher-fhs.nix for rollback.
-#
-# Version floor: nixpkgs nixos-unstable still packages Hydra 4.4.0, but 4.4.1 is
-# the release that adds recompilation (PS4-port) and RPCS3 trophy achievements.
-# Until the flake's nixpkgs pin carries 4.4.1 or newer, build the 4.4.1 AppImage
-# from upstream. Once nixpkgs catches up this automatically returns to the
-# nixpkgs package, so the floor can then be deleted.
+# Hydra Neo, built from the main branch source pinned as the tack `hydra` input.
+# The native Rust/GPUI client is compiled here. The helper files that upstream
+# cross-compiles or downloads (Legendary, the Epic prerequisite runner, 7-Zip,
+# the overlay libraries, the save-stats parser and the Wine helpers) come from
+# the matching v5.0.4 Linux release deb.
 {
   lib,
-  appimageTools,
+  rustPlatform,
   fetchurl,
-  hydralauncher,
-  runCommand,
+  dpkg,
   makeWrapper,
+  wrapGAppsHook3,
+  pkg-config,
+  clang,
+  libclang,
+  cmake,
+  ninja,
+  nasm,
+  python3,
+  perl,
+  ffmpeg_8,
+  dav1d,
+  zlib,
+  zstd,
+  alsa-lib,
+  fontconfig,
+  freetype,
+  libxkbcommon,
+  libx11,
+  libxcb,
+  wayland,
+  vulkan-loader,
+  libGL,
+  webkitgtk_4_1,
+  gtk3,
+  libsoup_3,
+  dbus,
+  openssl,
+  pipewire,
+  udev,
+  libva,
+  libvdpau,
+  libdrm,
+  libgbm,
+  libpulseaudio,
+  atk,
+  gdk-pixbuf,
+  glib,
+  pango,
+  cairo,
+  hydraSource,
 }:
 
 let
-  inherit (hydralauncher) pname meta;
+  version = lib.removeSuffix "\n" (builtins.readFile "${hydraSource}/VERSION");
 
-  fallbackVersion = "4.4.1";
-  useFallback = lib.versionOlder hydralauncher.version fallbackVersion;
+  # The release package supplies the prebuilt helpers. Move this version and
+  # commit with the release that upstream publishes next.
+  sidecarRelease = "5.0.4";
+  sidecarCommit = "b6b6f07";
+  sidecarDeb = fetchurl {
+    url =
+      "https://github.com/hydralauncher/hydra/releases/download/v${sidecarRelease}"
+      + "/Hydra-Neo-${sidecarRelease}-${sidecarCommit}-amd64.deb";
+    hash = "sha256-L2mGX6+7TYNSfiMZna2b1bwhxv9SdfeW5+ITuBBOyfA=";
+  };
+in
+rustPlatform.buildRustPackage {
+  pname = "hydralauncher";
+  inherit version;
+  src = hydraSource;
 
-  fallbackSrc = fetchurl {
-    url = "https://github.com/hydralauncher/hydra/releases/download/v${fallbackVersion}/hydralauncher-${fallbackVersion}.AppImage";
-    hash = "sha256-zRy/rcz/1hP/JnnzwOQrP3M7DBEc3G8sd44QHu1XoKA=";
+  cargoLock = {
+    lockFile = "${hydraSource}/Cargo.lock";
+    outputHashes = {
+      "gpui-ce-0.3.0" = "sha256-/bDRKI8mcIe4RgZnEmiJarLvw/R89FCt4Nb3P28TyIA=";
+    };
+  };
+  cargoBuildFlags = [
+    "--package"
+    "hydra-gpui"
+    "--bin"
+    "hydra"
+  ];
+  doCheck = false;
+  doInstallCheck = false;
+  dontUseNinjaBuild = true;
+  dontUseCmakeConfigure = true;
+  dontWrapGApps = true;
+
+  nativeBuildInputs = [
+    pkg-config
+    clang
+    libclang
+    cmake
+    ninja
+    nasm
+    python3
+    perl
+    dpkg
+    makeWrapper
+    wrapGAppsHook3
+  ];
+
+  buildInputs = [
+    ffmpeg_8
+    (lib.getDev ffmpeg_8)
+    (lib.getLib ffmpeg_8)
+    dav1d
+    zlib
+    zstd
+    alsa-lib
+    fontconfig
+    freetype
+    libxkbcommon
+    libx11
+    libxcb
+    wayland
+    vulkan-loader
+    libGL
+    webkitgtk_4_1
+    gtk3
+    libsoup_3
+    dbus
+    openssl
+    pipewire
+    udev
+    libva
+    libvdpau
+    libdrm
+    libgbm
+    libpulseaudio
+    atk
+    gdk-pixbuf
+    glib
+    pango
+    cairo
+  ];
+
+  env = {
+    MAIN_VITE_API_URL = "https://hydra-api-us-east-1.losbroxas.org";
+    MAIN_VITE_AUTH_URL = "https://auth.hydra.losbroxas.org";
+    MAIN_VITE_CHECKOUT_URL = "https://checkout.hydralauncher.gg";
+    MAIN_VITE_WEB_URL = "https://app.hydralauncher.gg";
+    HYDRA_POSTHOG_TOKEN = "";
+    HYDRA_ANALYTICS_CONFIG_URL = "";
+    HYDRA_UPDATE_FEED_URL = "";
+    HYDRA_UPDATE_PUBLIC_KEY = "";
+    HYDRA_UPDATE_RELEASES_URL = "";
+    HYDRA_UPDATE_RELEASES_FEED = "off";
+    LIBCLANG_PATH = "${libclang.lib}/lib";
   };
 
-  version = if useFallback then fallbackVersion else hydralauncher.version;
-  contents =
-    if useFallback then
-      appimageTools.extract {
-        inherit pname;
-        src = fallbackSrc;
-        version = fallbackVersion;
-      }
-    else
-      hydralauncher.contents;
+  installPhase = ''
+    runHook preInstall
 
-  patchedContents = runCommand "${pname}-${version}-host-patched" { } ''
-    cp -a ${contents} $out
-    chmod -R u+w $out
+    mkdir -p \
+      $out/lib/hydra \
+      $out/bin \
+      $out/share/applications \
+      $out/share/icons/hicolor/512x512/apps \
+      $out/share/licenses/hydralauncher
 
-    cat > $out/resources/umu-run <<'EOF'
-    #!/usr/bin/env python3
-    import os
-    import sys
+    dpkg-deb -x ${sidecarDeb} sidecar-root
+    cp -a sidecar-root/opt/hydra-neo/. $out/lib/hydra/
 
-    os.execv("/usr/bin/umu-run", ["umu-run", *sys.argv[1:]])
-    EOF
-    chmod 0755 $out/resources/umu-run
+    install -m755 target/x86_64-unknown-linux-gnu/release/hydra $out/lib/hydra/hydra
+    install -m755 \
+      crates/hydra-torrent/bridge/prebuilt/x64-linux/lib/libhydra_torrent_bridge.so \
+      $out/lib/hydra/libhydra_torrent_bridge.so
+    install -m755 binaries/umu/umu-run $out/lib/hydra/umu-run
+    install -m755 binaries/7zzs $out/lib/hydra/7zzs
+
+    install -Dm644 LICENSE $out/share/licenses/hydralauncher/LICENSE
+    install -Dm644 NOTICE $out/share/licenses/hydralauncher/NOTICE
+    install -Dm644 resources/icon.png \
+      $out/share/icons/hicolor/512x512/apps/hydralauncher.png
+    install -Dm644 packaging/linux/hydralauncher.desktop \
+      $out/share/applications/hydralauncher.desktop
+    substituteInPlace $out/share/applications/hydralauncher.desktop \
+      --replace-fail 'Exec=/opt/hydra/hydra %U' "Exec=$out/bin/hydralauncher %U"
+
+    runHook postInstall
   '';
-in
-runCommand "${pname}-${version}" {
-  nativeBuildInputs = [ makeWrapper ];
-  inherit pname version meta;
-} ''
-  mkdir -p $out/bin $out/share/hydralauncher
-  cp -a ${patchedContents}/. $out/share/hydralauncher/
-  chmod -R u+w $out/share/hydralauncher
 
-  makeWrapper $out/share/hydralauncher/hydralauncher $out/bin/hydralauncher \
-    --add-flags "--no-sandbox" \
-    --unset LD_LIBRARY_PATH \
-    --unset LD_PRELOAD \
-    --prefix PATH : /usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+  postFixup = ''
+    makeWrapper $out/lib/hydra/hydra $out/bin/hydralauncher \
+      "''${gappsWrapperArgs[@]}" \
+      --unset LD_LIBRARY_PATH \
+      --unset LD_PRELOAD \
+      --prefix PATH : /usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+      --set HYDRA_UMU_PYTHON ${python3}/bin/python3 \
+      --set HYDRA_UPDATE_RELEASES_FEED off \
+      --set APPIMAGE $out/bin/hydralauncher
+  '';
 
-  install -Dm644 ${patchedContents}/hydralauncher.desktop \
-    $out/share/applications/hydralauncher.desktop
-  substituteInPlace $out/share/applications/hydralauncher.desktop \
-    --replace-fail 'Exec=AppRun' "Exec=$out/bin/hydralauncher"
-
-  install -Dm644 ${patchedContents}/usr/share/icons/hicolor/512x512/apps/hydralauncher.png \
-    $out/share/icons/hicolor/512x512/apps/hydralauncher.png
-''
+  meta = {
+    description = "Game launcher with its own embedded bittorrent client";
+    homepage = "https://github.com/hydralauncher/hydra";
+    license = lib.licenses.mit;
+    mainProgram = "hydralauncher";
+    platforms = lib.platforms.linux;
+  };
+}

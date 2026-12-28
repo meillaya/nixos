@@ -48,8 +48,8 @@ with pkgs;
   gimp
   ghostty
   halloy
-  # Hydra runs on the host so games use the host Vulkan driver instead of the
-  # Nix GPU tree. Its umu-run helper execs the host umu-launcher.
+  # Hydra builds from the tack-pinned main branch. Its wrapper clears the Nix
+  # library path before launching Proton, so games keep the host graphics stack.
   (pkgs.callPackage ../../pkgs/hydralauncher.nix { })
   # Launch a trainer or Cheat Engine in the prefix of the running game.
   (pkgs.callPackage ../../pkgs/game-trainer.nix { })

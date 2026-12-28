@@ -14,10 +14,6 @@
 let
   cfg = config.standalone.cachyos;
 
-  # The Gamescope session sits beside Niri at the Noctalia Greeter. Niri has no
-  # HDR output, so this is where games and applications can use the HDR monitor.
-  gamescopeHdrSession = pkgs.callPackage ../../pkgs/gamescope-hdr-session.nix { };
-
   pacman = "/usr/bin/pacman";
 
   managedPackages = cfg.packages;
@@ -115,7 +111,8 @@ in
         "cachyos-gaming-applications"
         "steam"
         "gamescope"
-        # The 32-bit gamescope WSI layer, so 32-bit Proton games can see HDR.
+        # The 32-bit gamescope WSI layer, so 32-bit Proton games launched in
+        # gamescope see its Vulkan layer.
         "lib32-gamescope"
         "wine-mono"
         "winetricks"
@@ -145,12 +142,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [ gamescopeHdrSession ];
-
     environment.etc = {
       # Boot autologin starts Niri once. Ending the session returns to the
-      # Noctalia Greeter, where Gamescope HDR can be picked. A GPU reset
-      # therefore costs one login instead of an automatic restart.
+      # Noctalia Greeter, so a GPU reset costs one login instead of an
+      # automatic restart.
       "greetd/config.toml" = {
         replaceExisting = true;
         text = ''

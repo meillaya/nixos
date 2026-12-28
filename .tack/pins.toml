@@ -104,3 +104,7 @@ url = "github:meillaya/memoria"
 
 [inputs.memoria.follows]
 home-manager = "home-manager"
+
+[inputs.hydra]
+url = "github:hydralauncher/hydra"
+type = "fetch"

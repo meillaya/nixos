@@ -79,9 +79,10 @@ profile record.
 | Change the CachyOS login greeter | `modules/standalone-linux/cachyos.nix` | greetd runs Noctalia Greeter; Niri autologin |
 | Change the NixOS login greeter | `modules/nixos/system.nix` | greetd runs Noctalia Greeter; the live profile starts niri from `initial_session` |
 | Configure OpenRGB | `modules/standalone-linux/openrgb.nix` | generated udev rules and `i2c-dev` |
-| Change Hydra game launching | `pkgs/hydralauncher.nix`, `pkgs/hydralauncher-fhs.nix` | host-native; FHS fallback |
+| Change Hydra game launching | `pkgs/hydralauncher.nix` | built from the tack `hydra` pin; sidecars from its release |
 | Change game trainer launching | `pkgs/game-trainer.nix`, `pkgs/game-trainer.sh` | prefix detection, config, CE auto-attach |
 | Change Cheat Engine | `pkgs/cheat-engine.nix` | pinned Linux build |
+| Change game streaming | `modules/aspects/rubylight.nix`, `modules/aspects/nightjar.nix`, `pkgs/rubylight.nix`, `pkgs/nightjar*.nix` | Rubylight host service, udev, firewall; Nightjar client |
 | Change the gaming health check | `pkgs/gaming-health.nix` | host Vulkan report |
 | Change the Rex CLI or personal server | `modules/aspects/rex.nix` | Home Manager module from the `rex` pin; server on Linux only |
 | Change Docker or the container engines | `modules/aspects/rootless-containers.nix`, `modules/darwin/packages.nix` | rootless dockerd on Linux, colima VM on the Mac |

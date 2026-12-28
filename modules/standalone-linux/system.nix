@@ -81,7 +81,9 @@ in
 {
   imports = [
     ./cachyos.nix
+    ./nightjar.nix
     ./openrgb.nix
+    ./rubylight.nix
   ];
 
   options.standalone = {
