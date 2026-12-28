@@ -1,7 +1,7 @@
 # Zellij, the terminal multiplexer from zellij.dev. One declarative Home
-# Manager configuration applies to every host: Catppuccin Mocha, Nushell as
-# the default shell, platform-specific clipboard commands, custom layouts, and
-# a keymap that extends the default preset with direct navigation bindings.
+# Manager configuration applies to every host: Nushell as the default shell,
+# platform-specific clipboard commands, custom layouts, and a keymap that
+# extends the default preset with direct navigation bindings.
 { ... }:
 let
   module =
@@ -18,7 +18,6 @@ let
       programs.zellij = {
         enable = true;
         settings = {
-          theme = "catppuccin-mocha";
           default_shell = "${pkgs.nushell}/bin/nu";
           default_layout = "main";
           default_mode = "normal";

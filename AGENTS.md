@@ -82,10 +82,12 @@ profile record.
 | Change Hydra game launching | `pkgs/hydralauncher.nix` | massive uses the tack `hydra` pin; NixOS hosts use nixpkgs hydralauncher |
 | Change game trainer launching | `pkgs/game-trainer.nix`, `pkgs/game-trainer.sh` | prefix detection, config, CE auto-attach |
 | Change Cheat Engine | `pkgs/cheat-engine.nix` | pinned Linux build |
-| Change game streaming | `modules/aspects/rubylight.nix`, `modules/aspects/nightjar.nix`, `pkgs/rubylight.nix`, `pkgs/nightjar*.nix` | Rubylight host service, udev, firewall; Nightjar client |
+| Change game streaming | `modules/aspects/rubylight.nix`, `modules/aspects/nightjar.nix`, `pkgs/rubylight.nix`, `pkgs/nightjar*.nix` | Rubylight host service, udev, firewall, WebRTC; Nightjar client |
 | Change the gaming health check | `pkgs/gaming-health.nix` | host Vulkan report |
 | Change Rex, Rex Rune, or the personal server | `modules/aspects/rex.nix` | official rex client on macOS; Rex Rune client and official rex server on Linux |
 | Change Zellij | `modules/aspects/zellij.nix` | Home Manager config, layouts, and keybinds on every host |
+| Change the omp coding agent | `modules/aspects/omp.nix` | Home Manager module from the `omp` pin |
+| Change Tern | `modules/aspects/tern.nix`, `pkgs/tern.nix` | prebuilt Linux and macOS release binary |
 | Change Docker or the container engines | `modules/aspects/rootless-containers.nix`, `modules/darwin/packages.nix` | rootless dockerd on Linux, colima VM on the Mac |
 | Change session recovery | `modules/standalone-linux/cachyos.nix`, `system.nix` | autologin, coredump, journal |
 | Change the Nix update guard | `tools/gaming-update` | builds in a temporary copy |

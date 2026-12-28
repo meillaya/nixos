@@ -8,5 +8,7 @@
     den.aspects.darwin-home
     den.aspects.rex
     den.aspects.zellij
+    den.aspects.omp
+    den.aspects.tern
   ];
 }

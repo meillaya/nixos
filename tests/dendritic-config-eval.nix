@@ -66,9 +66,14 @@ assert hasPackages [ "rubylight" "nightjar-desktop" ] (
   nixos.home-manager.users.mei.home.packages ++ nixos.environment.systemPackages
 );
 assert builtins.hasAttr "rubylight" nixos.home-manager.users.mei.systemd.user.services;
+assert nixos.home-manager.users.mei.systemd.user.services.rubylight.Service ? ExecStartPre;
 assert lib.elem "uhid" nixos.boot.kernelModules;
 assert lib.elem 47984 nixos.networking.firewall.allowedTCPPorts;
+assert lib.elem 47991 nixos.networking.firewall.allowedTCPPorts;
+assert lib.elem 8000 nixos.networking.firewall.allowedTCPPorts;
+assert lib.elem 8000 nixos.networking.firewall.allowedUDPPorts;
 assert lib.any (range: range.from == 47998 && range.to == 48010) nixos.networking.firewall.allowedUDPPortRanges;
+assert lib.any (range: range.from == 8001 && range.to == 8005) nixos.networking.firewall.allowedUDPPortRanges;
 assert packageName nixos.users.users.mei.shell == "nushell";
 # The shared Home Manager payload applies to the NixOS hosts too.
 assert nixos.home-manager.users.mei.home.activation ? fixSshConfigPermissions;
@@ -112,16 +117,19 @@ assert nixos.home-manager.users.mei.programs.hex.settings."dictation_processing.
 assert massive.programs.hex.enable;
 assert massive.programs.hex.settings."insertion.enabled";
 assert !(entropy.home-manager.users.mei.programs ? hex);
-# Zellij loads the same custom Catppuccin Mocha configuration everywhere.
+# Zellij loads the same custom configuration everywhere and keeps its default
+# colours.
 assert nixos.home-manager.users.mei.programs.zellij.enable;
-assert nixos.home-manager.users.mei.programs.zellij.settings.theme == "catppuccin-mocha";
+assert !(nixos.home-manager.users.mei.programs.zellij.settings ? theme);
 assert lib.hasInfix "keybinds preset=\"default\"" nixos.home-manager.users.mei.programs.zellij.extraConfig;
 assert nixos.home-manager.users.mei.programs.zellij.layouts ? main;
 assert nixos.home-manager.users.mei.programs.zellij.layouts ? dev;
 assert nixos.home-manager.users.mei.programs.zellij.layouts ? monitor;
 assert entropy.home-manager.users.mei.programs.zellij.enable;
+assert !(entropy.home-manager.users.mei.programs.zellij.settings ? theme);
 assert entropy.home-manager.users.mei.programs.zellij.settings.copy_command == "pbcopy";
 assert massive.programs.zellij.enable;
+assert !(massive.programs.zellij.settings ? theme);
 assert massive.programs.zellij.settings.default_layout == "main";
 assert lib.hasInfix "zellij:tab-bar" massive.programs.zellij.layouts.main;
 # NixOS Ghostty uses the same Catppuccin Mocha config as the standalone host.
@@ -131,6 +139,16 @@ assert lib.hasInfix "theme = Catppuccin Mocha" (
 assert lib.hasInfix "theme = Catppuccin Mocha" (
   nixos.home-manager.users.mei.home.file.".config/ghostty/config.ghostty".text
 );
+# omp and Tern run on the NixOS workstations, the Mac, and the standalone
+# host. omp comes from its flake input; Tern comes from pkgs/tern.nix.
+assert nixos.home-manager.users.mei.programs.omp.enable;
+assert entropy.home-manager.users.mei.programs.omp.enable;
+assert massive.programs.omp.enable;
+assert hasPackages [ "omp" "tern" ] (
+  nixos.home-manager.users.mei.home.packages ++ nixos.environment.systemPackages
+);
+assert hasPackages [ "omp" "tern" ] entropy.home-manager.users.mei.home.packages;
+assert hasPackages [ "omp" "tern" ] massive.home.packages;
 # Steam comes from the local DMG package because nixpkgs' steam is Linux only.
 assert hasPackages [ "steam" ] (
   entropy.home-manager.users.mei.home.packages ++ entropy.environment.systemPackages
@@ -254,6 +272,7 @@ assert lib.any (
 ) nixos.home-manager.users.mei.home.packages;
 assert hasPackages [ "hydralauncher" "game-trainer" "gaming-health" "cheat-engine" "luciole" ] massive.home.packages;
 assert builtins.hasAttr "rubylight" massive.systemd.user.services;
+assert massive.systemd.user.services.rubylight.Service ? ExecStartPre;
 assert hasPackages [ "rubylight" "nightjar-desktop" ] massive.home.packages;
 assert builtins.hasAttr "rubylight-udev-reload" system.systemd.services;
 assert builtins.hasAttr "rubylight-firewall" system.systemd.services;

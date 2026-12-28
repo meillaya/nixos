@@ -13,10 +13,20 @@
 { den, ... }:
 let
   module =
-    { config, pkgs, ... }:
+    { config, lib, pkgs, ... }:
     let
       rubylight = pkgs.callPackage ../../pkgs/rubylight.nix { };
       configDir = "${config.xdg.configHome}/rubylight";
+      ensureWebrtc = pkgs.writeShellScript "rubylight-webrtc-config" ''
+        set -eu
+        file=${lib.escapeShellArg "${configDir}/sunshine.conf"}
+        ${pkgs.coreutils}/bin/mkdir -p ${lib.escapeShellArg configDir}
+        if [ ! -e "$file" ]; then
+          printf 'webrtc_server = true\n' > "$file"
+        elif ! ${pkgs.gnugrep}/bin/grep -qE '^[[:space:]]*webrtc_server[[:space:]]*=' "$file"; then
+          printf '\nwebrtc_server = true\n' >> "$file"
+        fi
+      '';
     in
     {
       home.packages = [ rubylight ];
@@ -46,6 +56,8 @@ let
           KillMode = "mixed";
           Delegate = true;
           UMask = "0077";
+          # Enable WebRTC on first start without overwriting a console choice.
+          ExecStartPre = [ ensureWebrtc ];
         };
         Install.WantedBy = [ "graphical-session.target" ];
       };
@@ -67,12 +79,17 @@ in
         boot.kernelModules = [ "uhid" ];
 
         networking.firewall = {
-          # Moonlight HTTP, HTTPS, console and RTSP ports.
-          allowedTCPPorts = [ 47984 47989 47990 48010 ];
-          # Video, control, audio, microphone and RTSP data ports.
-          allowedUDPPortRanges = [ { from = 47998; to = 48010; } ];
-          # Local network discovery (mDNS).
-          allowedUDPPorts = [ 5353 ];
+          # Moonlight HTTP, HTTPS, console, guest/play and RTSP ports, plus
+          # the WebRTC signalling WebSocket.
+          allowedTCPPorts = [ 47984 47989 47990 47991 48010 8000 ];
+          # Video, control, audio, microphone and RTSP data ports, plus the
+          # WebRTC media and guest media ports.
+          allowedUDPPortRanges = [
+            { from = 47998; to = 48010; }
+            { from = 8001; to = 8005; }
+          ];
+          # Local network discovery (mDNS) and WebRTC TV discovery.
+          allowedUDPPorts = [ 5353 8000 ];
         };
       };
   };

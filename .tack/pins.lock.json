@@ -15,6 +15,7 @@
     "nix-systems": "github:nix-systems/default",
     "nixpkgs": "github:nixos/nixpkgs/nixos-unstable",
     "noctalia": "github:noctalia-dev/noctalia/v5.7.0",
+    "omp": "github:can1357/oh-my-pi/nix-release",
     "rex": "https://pkgs.superlogical.com/rex/nix/stable.tar.gz",
     "rex-rune": "github:shuv1337/rex-rune/v0.24.0",
     "sops-nix": "github:Mic92/sops-nix",
@@ -155,6 +156,15 @@
     "rev": "e0a4374110154eda3c0d012f70a4e375f0f33a27",
     "narHash": "sha256-cYii5OGvs1KscSM72T1zr0BuTxSM6OyaRiGtIzCTwxs=",
     "lastModified": 1796736917,
+    "public": true
+  },
+  "omp": {
+    "type": "github",
+    "owner": "can1357",
+    "repo": "oh-my-pi",
+    "rev": "42ed47a4697acc910f1b6ed44cb65e783080f85d",
+    "narHash": "sha256-OENKpbDSrJUGsig0ioQnCdKOZfS4SRAv4A4K7sDX7o8=",
+    "lastModified": 1798388381,
     "public": true
   },
   "rex": {

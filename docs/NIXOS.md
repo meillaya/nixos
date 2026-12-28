@@ -73,6 +73,8 @@ den.aspects.linux-platform.includes = [
   den.aspects.x86-hardware
   den.aspects.rex
   den.aspects.zellij
+  den.aspects.omp
+  den.aspects.tern
 ];
 ```
 
@@ -286,8 +288,8 @@ directories as well, because nh calls `sudo` by name.
 ## The macOS host
 
 `entropy` composes `darwin-platform` (`shared-policy`, `darwin-base`,
-`nix-plist-manager`, `sops`, `darwin-home`, `rex`, `zellij`) with
-`darwin-dock`.
+`nix-plist-manager`, `sops`, `darwin-home`, `rex`, `zellij`, `omp`, `tern`)
+with `darwin-dock`.
 
 - `modules/darwin/base.nix` sets the Nix settings (automatic store optimisation,
   free-space thresholds, the shared caches, weekly garbage collection), enables
@@ -550,13 +552,14 @@ with the graphical session. The Niri startup hook imports `WAYLAND_DISPLAY`
 and the other session variables into the user manager and restarts the service
 once the compositor is ready.
 
-NixOS opens TCP 47984, 47989, 47990 and 48010, UDP 47998 through 48010, and
-UDP 5353 for mDNS discovery. On `massive`, the `rubylight-firewall` unit adds
-the same rules to ufw when ufw is active, and the `rubylight-udev-reload` unit
-loads `uinput` and `uhid` and reloads the udev rules. The unit omits upstream's
-`--service-stop-source systemd` flag because that path calls
-`/usr/bin/systemctl`, which NixOS does not provide; the pre-login boot target
-is not used here.
+NixOS opens TCP 47984, 47989, 47990, 47991, 48010 and 8000, UDP 47998
+through 48010, UDP 8001 through 8005 for WebRTC media and guest media, UDP
+8000 for WebRTC discovery, and UDP 5353 for mDNS discovery. On `massive`, the
+`rubylight-firewall` unit adds the same rules to ufw when ufw is active, and
+the `rubylight-udev-reload` unit loads `uinput` and `uhid` and reloads the udev
+rules. The unit omits upstream's `--service-stop-source systemd` flag because
+that path calls `/usr/bin/systemctl`, which NixOS does not provide; the
+pre-login boot target is not used here.
 
 Open `https://localhost:47990` on the host, set a password, then pair a device
 from the console with the PIN Nightjar shows. Nightjar keeps its settings in
@@ -565,6 +568,13 @@ macOS. Rubylight keeps settings and pairings in `~/.config/rubylight` and
 `~/.local/share/rubylight`. In-app updates stay off: the Rubylight package
 leaves out its release-package marker, so update `pkgs/rubylight.nix` and
 `pkgs/nightjar.nix` with the flake.
+
+The Rubylight unit sets `webrtc_server = true` in `sunshine.conf` when the
+setting is absent; the console remains the authority after that. Open
+`https://<PC address>:47991/play` in a TV or console browser, accept the
+self-signed certificate, and enter the four-digit PIN under Devices. The
+console's Stream in the browser page uses the same WebRTC server and media
+port UDP 8001. Signalling uses TCP 8000 and discovery uses UDP 8000.
 
 ## The desktop session
 
@@ -638,10 +648,16 @@ through the manifest.
   personal Rex server as a systemd user unit. The Rex app owns the server on
   macOS.
 - Zellij comes from `modules/aspects/zellij.nix`, which enables the Home
-  Manager module on every host with Catppuccin Mocha, Nushell, custom layouts,
-  and a keymap layered over the default preset.
+  Manager module on every host with its default colours, Nushell, custom
+  layouts, and a keymap layered over the default preset.
 - NixOS Ghostty loads the same Catppuccin Mocha configuration as the
   standalone host, with `nu --login` as its shell.
+- omp comes from the `omp` flake input through `modules/aspects/omp.nix`. The
+  upstream Home Manager module installs the prebuilt coding agent on every
+  host.
+- Tern comes from `pkgs/tern.nix` through `modules/aspects/tern.nix`. The
+  package wraps the published Linux archive and macOS app bundle, with the
+  display, audio, and WebKit libraries Tern loads at run time on Linux.
 - Steam is a local DMG package from `pkgs/steam.nix` because nixpkgs' `steam`
   is the Linux FHS wrapper. The signed bootstrap downloads the full client
   into `~/Library/Application Support/Steam` on first launch.

@@ -24,10 +24,12 @@ let
       *) exit 0 ;;
     esac
 
-    for port in 47984 47989 47990 48010; do
+    for port in 47984 47989 47990 47991 48010 8000; do
       /usr/bin/ufw allow "$port/tcp" >/dev/null
     done
     /usr/bin/ufw allow 47998:48010/udp >/dev/null
+    /usr/bin/ufw allow 8001:8005/udp >/dev/null
+    /usr/bin/ufw allow 8000/udp >/dev/null
     /usr/bin/ufw allow 5353/udp >/dev/null
   '';
 in

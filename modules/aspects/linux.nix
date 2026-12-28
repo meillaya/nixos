@@ -10,5 +10,7 @@
     den.aspects.rex
     den.aspects.memoria
     den.aspects.zellij
+    den.aspects.omp
+    den.aspects.tern
   ];
 }

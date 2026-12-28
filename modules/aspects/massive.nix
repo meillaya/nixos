@@ -14,6 +14,8 @@
         den.aspects.memoria
         den.aspects.rex
         den.aspects.zellij
+        den.aspects.omp
+        den.aspects.tern
       ];
       homeManager = import ../standalone-linux/home-manager.nix {
         inherit inputs;
