@@ -149,6 +149,28 @@ assert hasPackages [ "omp" "tern" ] (
 );
 assert hasPackages [ "omp" "tern" ] entropy.home-manager.users.mei.home.packages;
 assert hasPackages [ "omp" "tern" ] massive.home.packages;
+# Herdr installs the TUI, desktop app, and core runtime on every host. The
+# layout, theme, and mod files are real copies made by activation because the
+# app loads images and hot reloads mods only from real files.
+assert hasPackages [ "herdr" "herdr-core" "herdr-desktop" ] (
+  nixos.home-manager.users.mei.home.packages ++ nixos.environment.systemPackages
+);
+assert hasPackages [ "herdr" "herdr-core" "herdr-desktop" ] entropy.home-manager.users.mei.home.packages;
+assert hasPackages [ "herdr" "herdr-core" "herdr-desktop" ] massive.home.packages;
+assert hasPackages [ "herdr-desktop" ] entropy.environment.systemPackages;
+assert !(nixos.home-manager.users.mei.home.file ? ".config/herdr-app/layouts");
+assert !(nixos.home-manager.users.mei.home.file ? ".config/herdr-app/mods");
+assert !(nixos.home-manager.users.mei.home.file ? ".config/herdr-app/themes");
+assert nixos.home-manager.users.mei.home.activation ? installHerdrLayouts;
+assert lib.hasInfix "herdr-layouts" (
+  nixos.home-manager.users.mei.home.activation.installHerdrLayouts.data
+);
+assert lib.hasInfix "company-agents" (
+  nixos.home-manager.users.mei.home.activation.installHerdrLayouts.data
+);
+assert lib.hasInfix "onboarding = false" (
+  nixos.home-manager.users.mei.home.file.".config/herdr/config.toml".text
+);
 # Steam comes from the local DMG package because nixpkgs' steam is Linux only.
 assert hasPackages [ "steam" ] (
   entropy.home-manager.users.mei.home.packages ++ entropy.environment.systemPackages

@@ -72,6 +72,7 @@ den.aspects.linux-platform.includes = [
   den.aspects.desktop-media
   den.aspects.x86-hardware
   den.aspects.rex
+  den.aspects.herdr
   den.aspects.zellij
   den.aspects.omp
   den.aspects.tern
@@ -288,8 +289,8 @@ directories as well, because nh calls `sudo` by name.
 ## The macOS host
 
 `entropy` composes `darwin-platform` (`shared-policy`, `darwin-base`,
-`nix-plist-manager`, `sops`, `darwin-home`, `rex`, `zellij`, `omp`, `tern`)
-with `darwin-dock`.
+`nix-plist-manager`, `sops`, `darwin-home`, `rex`, `herdr`, `zellij`, `omp`,
+`tern`) with `darwin-dock`.
 
 - `modules/darwin/base.nix` sets the Nix settings (automatic store optimisation,
   free-space thresholds, the shared caches, weekly garbage collection), enables
@@ -658,6 +659,16 @@ through the manifest.
 - Tern comes from `pkgs/tern.nix` through `modules/aspects/tern.nix`. The
   package wraps the published Linux archive and macOS app bundle, with the
   display, audio, and WebKit libraries Tern loads at run time on Linux.
+- Herdr installs the `herdr` TUI, the `herdr-desktop` app, and the
+  `herdr-core` runtime (`hc`) on every host. `pkgs/herdr-layouts.nix` pins
+  seven layouts from six repositories (Lisa and Lisa Airbrush, Kaiju, Orrery,
+  Herdr T3, Power Tools, and World of Codecraft), with their themes, mods, and
+  assets. Activation copies them as real files into `~/.config/herdr-app`,
+  because Herdr loads images and hot reloads mods only from real files, and
+  merges missing shortcuts into `keys.json` without replacing existing
+  bindings. Herdr writes `keys.json` on first launch, so a fresh install needs
+  another `home-switch` after that. The TUI config skips onboarding and uses
+  Nushell.
 - Steam is a local DMG package from `pkgs/steam.nix` because nixpkgs' `steam`
   is the Linux FHS wrapper. The signed bootstrap downloads the full client
   into `~/Library/Application Support/Steam` on first launch.

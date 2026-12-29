@@ -9,6 +9,7 @@
     den.aspects.x86-hardware
     den.aspects.rex
     den.aspects.memoria
+    den.aspects.herdr
     den.aspects.zellij
     den.aspects.omp
     den.aspects.tern

@@ -13,6 +13,7 @@
         den.aspects.desktop-media
         den.aspects.memoria
         den.aspects.rex
+        den.aspects.herdr
         den.aspects.zellij
         den.aspects.omp
         den.aspects.tern

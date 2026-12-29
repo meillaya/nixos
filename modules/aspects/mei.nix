@@ -56,10 +56,6 @@ in
         inputs.zen-browser.homeModules.beta
         (import ../shared/config/zen.nix)
       ];
-      home.packages = [
-        # Herdr agent multiplexer; nixpkgs currently provides the latest release.
-        pkgs.herdr
-      ];
       gtk.gtk4.theme = config.gtk.theme;
       home.file = (import ../shared/files.nix { inherit config pkgs lib; }) // {
         # Activation replaces the linked config with a private copy; stop the

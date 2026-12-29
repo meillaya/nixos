@@ -88,6 +88,7 @@ profile record.
 | Change Zellij | `modules/aspects/zellij.nix` | Home Manager config, layouts, and keybinds on every host |
 | Change the omp coding agent | `modules/aspects/omp.nix` | Home Manager module from the `omp` pin |
 | Change Tern | `modules/aspects/tern.nix`, `pkgs/tern.nix` | prebuilt Linux and macOS release binary |
+| Change Herdr or its layouts | `modules/aspects/herdr.nix`, `pkgs/herdr-layouts.nix` | TUI, desktop app, core runtime, and six pinned layout repositories |
 | Change Docker or the container engines | `modules/aspects/rootless-containers.nix`, `modules/darwin/packages.nix` | rootless dockerd on Linux, colima VM on the Mac |
 | Change session recovery | `modules/standalone-linux/cachyos.nix`, `system.nix` | autologin, coredump, journal |
 | Change the Nix update guard | `tools/gaming-update` | builds in a temporary copy |
