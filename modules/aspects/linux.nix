@@ -12,6 +12,7 @@
     den.aspects.herdr
     den.aspects.zellij
     den.aspects.omp
+    den.aspects.dsh
     den.aspects.tern
   ];
 }

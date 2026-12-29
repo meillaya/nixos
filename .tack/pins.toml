@@ -128,3 +128,6 @@ url = "github:can1357/oh-my-pi/nix-release"
 [inputs.omp.follows]
 nixpkgs = "nixpkgs"
 nixpkgs-darwin-x64 = "nixpkgs"
+
+[inputs.deepseek-harness]
+url = "github:Moraxyc/deepseek-harness.nix"

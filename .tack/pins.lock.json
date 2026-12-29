@@ -1,6 +1,7 @@
 {
   "$declared": {
     "darwin": "github:LnL7/nix-darwin/master",
+    "deepseek-harness": "github:Moraxyc/deepseek-harness.nix",
     "den": "github:denful/den/1614f6f8ed435c5bb257408bf91fd662f9aac43e",
     "flake-compat": "github:edolstra/flake-compat",
     "flake-parts": "github:hercules-ci/flake-parts",
@@ -31,6 +32,15 @@
     "rev": "01dde221faa09bec1d8a34520c7dfba645eacb13",
     "narHash": "sha256-OF24AGNBAzo46raRPbYagAlIXutoG8zq9kwn0zvukt0=",
     "lastModified": 1798120042,
+    "public": true
+  },
+  "deepseek-harness": {
+    "type": "github",
+    "owner": "Moraxyc",
+    "repo": "deepseek-harness.nix",
+    "rev": "a8b0bb867d5804c684c398a3a1e53ef5324865da",
+    "narHash": "sha256-9gcrW7bhoTo1so6WRgub2zqKwnbL0SZ5Lqt3/ITxL7M=",
+    "lastModified": 1798456767,
     "public": true
   },
   "den": {

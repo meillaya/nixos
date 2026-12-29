@@ -70,7 +70,12 @@ let
         config = { inherit (config) allowUnfreePredicate allowInsecure; };
       })
     ]
-  );
+  ) ++ [
+    # pkgs.dsh and its bundles come from the pinned deepseek-harness flake.
+    # This is the package set that reaches NixOS, nix-darwin, and standalone
+    # Home Manager through mkPkgs and useGlobalPkgs.
+    inputs.deepseek-harness.overlays.default
+  ];
 
   config = {
     allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) unfreeNames;

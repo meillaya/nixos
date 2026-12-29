@@ -75,6 +75,7 @@ den.aspects.linux-platform.includes = [
   den.aspects.herdr
   den.aspects.zellij
   den.aspects.omp
+  den.aspects.dsh
   den.aspects.tern
 ];
 ```
@@ -290,7 +291,7 @@ directories as well, because nh calls `sudo` by name.
 
 `entropy` composes `darwin-platform` (`shared-policy`, `darwin-base`,
 `nix-plist-manager`, `sops`, `darwin-home`, `rex`, `herdr`, `zellij`, `omp`,
-`tern`) with `darwin-dock`.
+`dsh`, `tern`) with `darwin-dock`.
 
 - `modules/darwin/base.nix` sets the Nix settings (automatic store optimisation,
   free-space thresholds, the shared caches, weekly garbage collection), enables
@@ -659,6 +660,13 @@ through the manifest.
 - Tern comes from `pkgs/tern.nix` through `modules/aspects/tern.nix`. The
   package wraps the published Linux archive and macOS app bundle, with the
   display, audio, and WebKit libraries Tern loads at run time on Linux.
+- DeepSeek Harness comes from the `deepseek-harness` flake input through
+  `modules/aspects/dsh.nix`. The upstream Home Manager module installs `dsh`
+  and a managed `nix-tui` profile with `pkgs.dsh.bundles.tui`; `dsh-tui`
+  launches that profile. The shared overlay in `lib/nixpkgs.nix` provides
+  `pkgs.dsh` on every host. Managed profiles restore `cordis.patch.yml` from
+  Nix on each run, so settings made in the TUI are not kept; put them in
+  `programs.dsh.profiles.tui.patch` or change the profile mode to mutable.
 - Herdr installs the `herdr` TUI, the `herdr-desktop` app, and the
   `herdr-core` runtime (`hc`) on every host. `pkgs/herdr-layouts.nix` pins
   seven layouts from six repositories (Lisa and Lisa Airbrush, Kaiju, Orrery,

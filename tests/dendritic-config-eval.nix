@@ -171,6 +171,33 @@ assert lib.hasInfix "company-agents" (
 assert lib.hasInfix "onboarding = false" (
   nixos.home-manager.users.mei.home.file.".config/herdr/config.toml".text
 );
+# DeepSeek Harness installs the CLI and its TUI profile on every host. The
+# dsh-tui wrapper runs the managed nix-tui profile through the Home Manager
+# profile, leaving plain dsh's default profile unchanged.
+assert hasPackages [ "dsh" "dsh-tui" ] nixos.home-manager.users.mei.home.packages;
+assert hasPackages [ "dsh" "dsh-tui" ] entropy.home-manager.users.mei.home.packages;
+assert hasPackages [ "dsh" "dsh-tui" ] massive.home.packages;
+assert nixos.home-manager.users.mei.programs.dsh.enable;
+assert entropy.home-manager.users.mei.programs.dsh.enable;
+assert massive.programs.dsh.enable;
+assert hasPackages [ "dsh-tui" ] nixos.home-manager.users.mei.programs.dsh.profiles.tui.bundles;
+assert hasPackages [ "dsh-tui" ] entropy.home-manager.users.mei.programs.dsh.profiles.tui.bundles;
+assert hasPackages [ "dsh-tui" ] massive.programs.dsh.profiles.tui.bundles;
+assert builtins.all (
+  packages:
+  lib.any (
+    package:
+    packageName package == "dsh-tui"
+    && lib.hasInfix "--profile nix-tui" (package.text or "")
+  ) packages
+) [
+  nixos.home-manager.users.mei.home.packages
+  entropy.home-manager.users.mei.home.packages
+  massive.home.packages
+];
+assert nixos.home-manager.users.mei.home.activation ? dsh;
+assert entropy.home-manager.users.mei.home.activation ? dsh;
+assert massive.home.activation ? dsh;
 # Steam comes from the local DMG package because nixpkgs' steam is Linux only.
 assert hasPackages [ "steam" ] (
   entropy.home-manager.users.mei.home.packages ++ entropy.environment.systemPackages
