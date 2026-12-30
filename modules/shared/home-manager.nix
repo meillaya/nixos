@@ -255,18 +255,18 @@ in
         IdentityFile = sshIdentity;
       };
       # A tailnet node name is fixed when the machine joins, not derived from
-      # its hostname: this laptop answers to nixos-thinkpad while its hostname
-      # is massive. Installing NixOS as antagony therefore does not rename the
-      # node, so antagony stays a forward reference until the node is renamed
-      # in the Tailscale admin console. nixos-thinkpad answers today.
-      "antagony" = {
-        HostName = "antagony.tailf8e61e.ts.net";
+      # its hostname: the standalone host answers to massive-1 while its
+      # hostname is massive. Installing NixOS as antagony therefore does not
+      # rename the node, so antagony stays a forward reference until the node
+      # is renamed in the Tailscale admin console.
+      "massive" = {
+        HostName = "massive-1.tailf8e61e.ts.net";
         User = user;
         IdentitiesOnly = true;
         IdentityFile = sshIdentity;
       };
-      "nixos-thinkpad" = {
-        HostName = "nixos-thinkpad.tailf8e61e.ts.net";
+      "antagony" = {
+        HostName = "antagony.tailf8e61e.ts.net";
         User = user;
         IdentitiesOnly = true;
         IdentityFile = sshIdentity;

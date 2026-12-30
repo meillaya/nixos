@@ -41,6 +41,7 @@ in
         standalone.nightjar.enable = true;
         standalone.openrgb.enable = true;
         standalone.rubylight.enable = true;
+        standalone.ssh.enable = true;
       }
     ];
   };

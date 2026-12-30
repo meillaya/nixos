@@ -321,7 +321,8 @@ the system state that Home Manager cannot reach on a foreign distribution.
 ### The system-manager layer
 
 `systemConfigs.massive` is built from `modules/standalone-linux/system.nix`,
-`cachyos.nix`, `nightjar.nix`, `openrgb.nix`, and `rubylight.nix`. It owns:
+`cachyos.nix`, `nightjar.nix`, `openrgb.nix`, `rubylight.nix`, and `ssh.nix`.
+It owns:
 
 - the static hostname, applied to the file, the kernel, and systemd-hostnamed;
 - `tailscaled` from nixpkgs, on the distribution's socket and state paths;
@@ -333,6 +334,7 @@ the system state that Home Manager cannot reach on a foreign distribution.
 - the 970 EVO data disk at `/mnt/970`, with a oneshot that gives the desktop
   user ownership;
 - the login account, its Nushell shell, and `/etc/shells`;
+- the OpenSSH server, its fleet-key authorization, and its ufw rule;
 - `/etc/ssh/ssh_config`, without the distribution's `ssh_config.d` include,
   because OpenSSH rejects the root-owned systemd SSH proxy drop-in inside a
   user namespace sandbox;
@@ -345,6 +347,12 @@ the system state that Home Manager cannot reach on a foreign distribution.
   Rubylight kernel, udev and ufw reconciliation, and the Nightjar controller
   udev rule;
 - Docker's log rotation and a monthly system-manager generation expiry.
+
+The `massive` SSH daemon uses the system-manager OpenSSH module. Password and
+keyboard-interactive authentication are off, the fleet key is authorized for
+`mei`, and the `ssh-firewall` unit allows TCP 22 only on `tailscale0`. The
+host's tailnet node is `massive-1.tailf8e61e.ts.net`; Home Manager maps
+`ssh massive` to that node on every host.
 
 Apply it from the repository root:
 
@@ -577,6 +585,12 @@ setting is absent; the console remains the authority after that. Open
 self-signed certificate, and enter the four-digit PIN under Devices. The
 console's Stream in the browser page uses the same WebRTC server and media
 port UDP 8001. Signalling uses TCP 8000 and discovery uses UDP 8000.
+
+Rubylight and Nightjar also work over Tailscale from outside the house. Use
+the PC's Tailscale address or `massive-1.tailf8e61e.ts.net`; LAN discovery
+does not cross the tailnet, so add the PC by address. The firewall ports are
+already open on all interfaces, and Rubylight accepts Tailscale peers for
+Moonlight, Nightjar, the console, and the `/play` page.
 
 ## The desktop session
 

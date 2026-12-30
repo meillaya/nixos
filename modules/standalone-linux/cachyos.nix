@@ -106,6 +106,7 @@ in
       default = [
         "greetd"
         "noctalia-greeter"
+        "openssh"
         "yay"
         "cachyos-gaming-meta"
         "cachyos-gaming-applications"

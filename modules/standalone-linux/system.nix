@@ -84,6 +84,7 @@ in
     ./nightjar.nix
     ./openrgb.nix
     ./rubylight.nix
+    ./ssh.nix
   ];
 
   options.standalone = {

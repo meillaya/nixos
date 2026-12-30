@@ -52,6 +52,7 @@ for path in \
   modules/standalone-linux/nightjar.nix \
   modules/standalone-linux/openrgb.nix \
   modules/standalone-linux/rubylight.nix \
+  modules/standalone-linux/ssh.nix \
   pkgs/hydralauncher.nix \
   pkgs/game-trainer.nix \
   pkgs/game-trainer.sh \

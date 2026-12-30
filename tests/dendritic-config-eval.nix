@@ -328,6 +328,18 @@ assert builtins.hasAttr "rubylight-firewall" system.systemd.services;
 assert builtins.hasAttr "nightjar-udev-reload" system.systemd.services;
 assert system.standalone.rubylight.enable;
 assert system.standalone.nightjar.enable;
+assert system.standalone.ssh.enable;
+assert system.services.openssh.enable;
+assert !system.services.openssh.settings.PasswordAuthentication;
+assert !system.services.openssh.settings.KbdInteractiveAuthentication;
+assert system.services.openssh.settings.PermitRootLogin == "no";
+assert builtins.hasAttr "ssh/authorized_keys.d/mei" system.environment.etc;
+assert builtins.hasAttr "ssh-system-manager" system.systemd.services;
+assert lib.elem "ssh-host-keys.service" system.systemd.services.ssh-system-manager.wants;
+assert builtins.hasAttr "ssh-host-keys" system.systemd.services;
+assert builtins.hasAttr "ssh-firewall" system.systemd.services;
+assert lib.elem "openssh" system.standalone.cachyos.packages;
+assert massive.programs.ssh.settings.massive.data.HostName == "massive-1.tailf8e61e.ts.net";
 assert massive.home.file ? ".local/share/applications/game-trainer.desktop";
 assert !(flake.packages.x86_64-linux ? thyx);
 

@@ -83,6 +83,7 @@ profile record.
 | Change game trainer launching | `pkgs/game-trainer.nix`, `pkgs/game-trainer.sh` | prefix detection, config, CE auto-attach |
 | Change Cheat Engine | `pkgs/cheat-engine.nix` | pinned Linux build |
 | Change game streaming | `modules/aspects/rubylight.nix`, `modules/aspects/nightjar.nix`, `pkgs/rubylight.nix`, `pkgs/nightjar*.nix` | Rubylight host service, udev, firewall, WebRTC; Nightjar client |
+| Change remote SSH access | `modules/standalone-linux/ssh.nix`, `modules/shared/home-manager.nix` | OpenSSH on massive through the Tailscale interface |
 | Change the gaming health check | `pkgs/gaming-health.nix` | host Vulkan report |
 | Change Rex, Rex Rune, or the personal server | `modules/aspects/rex.nix` | official rex client on macOS; Rex Rune client and official rex server on Linux |
 | Change Zellij | `modules/aspects/zellij.nix` | Home Manager config, layouts, and keybinds on every host |
