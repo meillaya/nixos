@@ -17,6 +17,7 @@
         den.aspects.zellij
         den.aspects.omp
         den.aspects.dsh
+        den.aspects.aeri
         den.aspects.tern
       ];
       homeManager = import ../standalone-linux/home-manager.nix {

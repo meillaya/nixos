@@ -198,6 +198,12 @@ assert builtins.all (
 assert nixos.home-manager.users.mei.home.activation ? dsh;
 assert entropy.home-manager.users.mei.home.activation ? dsh;
 assert massive.home.activation ? dsh;
+# Aeri installs the wrapped release binary on every host, and the macOS app
+# bundle also sits in systemPackages so nix-darwin copies it to Nix Apps.
+assert hasPackages [ "aeri" ] nixos.home-manager.users.mei.home.packages;
+assert hasPackages [ "aeri" ] entropy.home-manager.users.mei.home.packages;
+assert hasPackages [ "aeri" ] entropy.environment.systemPackages;
+assert hasPackages [ "aeri" ] massive.home.packages;
 # Steam comes from the local DMG package because nixpkgs' steam is Linux only.
 assert hasPackages [ "steam" ] (
   entropy.home-manager.users.mei.home.packages ++ entropy.environment.systemPackages

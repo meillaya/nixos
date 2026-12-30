@@ -11,6 +11,7 @@
     den.aspects.zellij
     den.aspects.omp
     den.aspects.dsh
+    den.aspects.aeri
     den.aspects.tern
   ];
 }

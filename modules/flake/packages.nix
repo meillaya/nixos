@@ -11,6 +11,7 @@ in
     {
       packages = {
         zix = pkgs.callPackage ../../tools/zix/package.nix { };
+        aeri = pkgs.callPackage ../../pkgs/aeri.nix { };
         excalidraw-cli = pkgs.callPackage ../../pkgs/excalidraw-cli { };
         # The merged agent rules as one markdown file. The source of truth stays
         # agent-settings.nix; this output makes it buildable and gives the

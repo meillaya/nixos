@@ -674,6 +674,10 @@ through the manifest.
 - Tern comes from `pkgs/tern.nix` through `modules/aspects/tern.nix`. The
   package wraps the published Linux archive and macOS app bundle, with the
   display, audio, and WebKit libraries Tern loads at run time on Linux.
+- Aeri comes from `pkgs/aeri.nix` through `modules/aspects/aeri.nix`. The
+  package wraps the published Linux binary and macOS app bundle; on Linux the
+  wrapper supplies WebKitGTK, GTK, GStreamer, and ALSA, and on macOS nix-darwin
+  copies the app bundle into `/Applications/Nix Apps`.
 - DeepSeek Harness comes from the `deepseek-harness` flake input through
   `modules/aspects/dsh.nix`. The upstream Home Manager module installs `dsh`
   and a managed `nix-tui` profile with `pkgs.dsh.bundles.tui`; `dsh-tui`
