@@ -560,16 +560,25 @@ host, and `modules/aspects/nightjar.nix` installs the Nightjar client on the
 Linux hosts and the Mac. Rubylight runs as a systemd user service and starts
 with the graphical session. The Niri startup hook imports `WAYLAND_DISPLAY`
 and the other session variables into the user manager and restarts the service
-once the compositor is ready.
+once the compositor is ready. When the NVIDIA kernel driver is nouveau, the
+Nightjar wrapper disables its Vulkan video path so it stays on OpenGL and
+VA-API instead of opening the NVIDIA GPU.
 
 NixOS opens TCP 47984, 47989, 47990, 47991, 48010 and 8000, UDP 47998
 through 48010, UDP 8001 through 8005 for WebRTC media and guest media, UDP
 8000 for WebRTC discovery, and UDP 5353 for mDNS discovery. On `massive`, the
 `rubylight-firewall` unit adds the same rules to ufw when ufw is active, and
 the `rubylight-udev-reload` unit loads `uinput` and `uhid` and reloads the udev
-rules. The unit omits upstream's `--service-stop-source systemd` flag because
-that path calls `/usr/bin/systemctl`, which NixOS does not provide; the
-pre-login boot target is not used here.
+rules. On NixOS, `hardware.graphics.extraPackages` includes
+`intel-media-driver` for VA-API encoding on Intel GPUs, and
+`pkgs/rubylight-vdisplay.nix` builds and loads Rubylight's virtual display
+module for the host kernel. The `rubylight` group owns the virtual display
+device; local seat users reach it through uaccess. On a hybrid NVIDIA host
+running nouveau, choose the Intel GPU under Graphics card so the stream uses
+VA-API instead of unavailable NVENC. The unit omits upstream's
+`--service-stop-source systemd` flag because that path calls
+`/usr/bin/systemctl`, which NixOS does not provide; the pre-login boot target is
+not used here.
 
 Open `https://localhost:47990` on the host, set a password, then pair a device
 from the console with the PIN Nightjar shows. Nightjar keeps its settings in

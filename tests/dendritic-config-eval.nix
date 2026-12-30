@@ -68,6 +68,11 @@ assert hasPackages [ "rubylight" "nightjar-desktop" ] (
 assert builtins.hasAttr "rubylight" nixos.home-manager.users.mei.systemd.user.services;
 assert nixos.home-manager.users.mei.systemd.user.services.rubylight.Service ? ExecStartPre;
 assert lib.elem "uhid" nixos.boot.kernelModules;
+assert lib.elem "rubylight_vdisplay" nixos.boot.kernelModules;
+assert builtins.any (p: packageName p == "rubylight-vdisplay") nixos.boot.extraModulePackages;
+assert builtins.any (p: packageName p == "intel-media-driver") nixos.hardware.graphics.extraPackages;
+assert nixos.users.groups ? rubylight;
+assert lib.elem "rubylight" nixos.users.users.mei.extraGroups;
 assert lib.elem 47984 nixos.networking.firewall.allowedTCPPorts;
 assert lib.elem 47991 nixos.networking.firewall.allowedTCPPorts;
 assert lib.elem 8000 nixos.networking.firewall.allowedTCPPorts;

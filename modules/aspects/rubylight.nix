@@ -4,7 +4,9 @@
 # this aspect. The package carries the host, web console, MCP helper and
 # Vulkan limiter layer. The Home Manager payload installs the user package and
 # the user service; NixOS and system-manager own the kernel modules, udev
-# rule and firewall openings.
+# rule and firewall openings. NixOS also builds Rubylight's virtual display
+# module against its kernel and adds Intel's VA-API driver to the graphics
+# driver tree.
 #
 # The unit omits upstream's `--service-stop-source systemd`: that path probes
 # /usr/bin/systemctl for Rubylight's pre-login boot target, and NixOS has no
@@ -69,14 +71,26 @@ in
     homeManager = module;
 
     nixos =
-      { pkgs, ... }:
+      { config, host, pkgs, ... }:
       let
         rubylight = pkgs.callPackage ../../pkgs/rubylight.nix { };
+        rubylight-vdisplay =
+          config.boot.kernelPackages.callPackage ../../pkgs/rubylight-vdisplay.nix { };
+        username = host.users.mei.identity.name;
       in
       {
-        services.udev.packages = [ rubylight ];
-        # The NixOS base loads uinput; uhid is new for the virtual controllers.
-        boot.kernelModules = [ "uhid" ];
+        services.udev.packages = [ rubylight rubylight-vdisplay ];
+        # The virtual display device is group-owned by rubylight; uaccess lets
+        # the local seat user open it, and group membership covers sessions
+        # without one.
+        users.groups.rubylight = { };
+        users.users.${username}.extraGroups = [ "rubylight" ];
+        boot.extraModulePackages = [ rubylight-vdisplay ];
+        # The NixOS base loads uinput; uhid is new for the virtual controllers,
+        # and rubylight_vdisplay provides the virtual DRM outputs.
+        boot.kernelModules = [ "uhid" "rubylight_vdisplay" ];
+        # Intel VA-API encoding uses the iHD backend from this package.
+        hardware.graphics.extraPackages = [ pkgs.intel-media-driver ];
 
         networking.firewall = {
           # Moonlight HTTP, HTTPS, console, guest/play and RTSP ports, plus

@@ -73,6 +73,16 @@ else
   flake_ref="path:${flake_root}"
 fi
 
+# massive is CachyOS with a standalone Home Manager profile and a separate
+# system-manager layer. It has no nixosConfigurations attribute for nh.
+if [[ ! -e /etc/NIXOS ]]; then
+  printf 'build-switch: this machine is not NixOS; build-switch only switches NixOS configurations.\n' >&2
+  printf 'For the standalone host %s, use:\n' "$host" >&2
+  printf '  nix run .#home-switch\n' >&2
+  printf '  nix run github:numtide/system-manager -- switch --flake .#%s --sudo\n' "$host" >&2
+  exit 2
+fi
+
 # The NixOS sudo wrapper lives in /run/wrappers/bin, outside the store. nh
 # invokes sudo by name, and a shell launched by a GUI app or a launcher can
 # hand this script a PATH without that directory. Put the system paths first

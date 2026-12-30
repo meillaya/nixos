@@ -9,6 +9,7 @@
   stdenv,
   fetchurl,
   autoPatchelfHook,
+  makeWrapper,
   alsa-lib,
   dbus,
   libdecor,
@@ -54,7 +55,10 @@ stdenv.mkDerivation (finalAttrs: {
     inherit (source) hash;
   };
 
-  nativeBuildInputs = [ autoPatchelfHook ];
+  nativeBuildInputs = [
+    autoPatchelfHook
+    makeWrapper
+  ];
   buildInputs = [
     alsa-lib
     dbus
@@ -106,7 +110,15 @@ stdenv.mkDerivation (finalAttrs: {
     mv $out/opt/nightjar/share $out/share
     mv $out/opt/nightjar/udev/*.rules $out/lib/udev/rules.d/
     rm -r $out/opt/nightjar/udev $out/opt/nightjar/usb $out/opt/nightjar/flatpak
-    ln -s $out/opt/nightjar/nightjar $out/bin/nightjar
+    # On an NVIDIA GPU running nouveau, Nightjar's Vulkan video path can pick
+    # that GPU and hang its kernel driver. Keep it on OpenGL and VA-API there.
+    makeWrapper $out/opt/nightjar/nightjar $out/bin/nightjar \
+      --run '
+        if [ -d /sys/bus/pci/drivers/nouveau ]; then
+          export NIGHTJAR_VULKAN_VIDEO=0
+          export NIGHTJAR_VAAPI_VULKAN_MAP=0
+        fi
+      '
     runHook postInstall
   '';
 
