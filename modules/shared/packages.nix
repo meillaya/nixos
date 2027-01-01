@@ -107,7 +107,7 @@ with pkgs;
   (pkgs.callPackage ../../pkgs/railway.nix { })
   podman
   vagrant
-  zed-editor
+  (pkgs.callPackage ../../pkgs/zed-editor.nix { })
 
   # Programming languages and runtimes
   beamPackages.elixir

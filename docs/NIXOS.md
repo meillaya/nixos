@@ -684,9 +684,13 @@ through the manifest.
   package wraps the published Linux archive and macOS app bundle, with the
   display, audio, and WebKit libraries Tern loads at run time on Linux.
 - Aeri comes from `pkgs/aeri.nix` through `modules/aspects/aeri.nix`. The
-  package wraps the published Linux binary and macOS app bundle; on Linux the
-  wrapper supplies WebKitGTK, GTK, GStreamer, and ALSA, and on macOS nix-darwin
-  copies the app bundle into `/Applications/Nix Apps`.
+   package wraps the published Linux binary and macOS app bundle; on Linux the
+   wrapper supplies WebKitGTK, GTK, GStreamer, and ALSA, and on macOS nix-darwin
+   copies the app bundle into `/Applications/Nix Apps`.
+- Zed comes from nixpkgs through `pkgs/zed-editor.nix`. On a Linux host with
+   both an Intel GPU and a nouveau NVIDIA GPU, the wrapper points Vulkan at the
+   Intel ICD; otherwise Zed picks the NVIDIA adapter and blocks in the nouveau
+   driver before mapping a window.
 - DeepSeek Harness comes from the `deepseek-harness` flake input through
   `modules/aspects/dsh.nix`. The upstream Home Manager module installs `dsh`
   and a managed `nix-tui` profile with `pkgs.dsh.bundles.tui`; `dsh-tui`
